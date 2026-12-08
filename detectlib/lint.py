@@ -872,7 +872,8 @@ def _read_sources(sources):
         doc = doc.get("sources")
     if not isinstance(doc, list) or not all(_isstr(s) for s in doc):
         return None, "the sources list is not a list of texts: counted as not supplied, the telemetry sources were not checked"
-    return list(doc), None
+    named = list(dict.fromkeys(line for line in (fold_line(s, 200) for s in doc) if line))      # one line each, no empty, no twice
+    return named[:200], None
 
 
 def _fold_source(text):

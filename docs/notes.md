@@ -1,12 +1,16 @@
 # DETECT: notes from the build
 
+**Reconciled 2026-12-08.** The builder's 24 points and the checker's 20 below were folded into one table, `docs/design.md` section 17, after the
+library and the checker were set side by side; where a point here differs from that table or from `docs/decisions.md` ("Rulings of the
+reconciliation", K1 to K20) the table and the rulings hold. The last section of this file says who was wrong in each.
+
 ## Design points settled while building
 
 Where `docs/design.md` is silent, contradicts itself or cannot be built as written, the cautious reading was built. Each point is
 listed here; the design is not edited. `docs/decisions.md` (R1 to R9) overrides the design, and the family rulings at the end of the
 design override the rest of it.
 
-1. **Counting does not wait for an approval.** Design 1.6 says "only `approved-stated` rules are counted"; decisions.md says a rule
+1. **(Overruled by K3: approval is needed to count.) Counting did not wait for an approval.** Design 1.6 says "only `approved-stated` rules are counted"; decisions.md says a rule
    counts when it is live, its logic is valid and its fixtures pass. The decisions override: the state is shown beside every counted
    and uncounted rule (`get`, `list`) and a decision never changes what counts. A reader who wants approved rules only filters
    `list --state approved-stated`.
@@ -269,3 +273,33 @@ decisions, the design or a family ruling plainly say so.
     that says so. It is a note because shape alone cannot prove a command line.
 20. **What the checker does not read.** The danger screen, the private overlay and the library's code. Intake commands are not
     run. The folder is read as hostile data: files over 1 MiB, links, a key twice and very deep JSON are refused with a line.
+
+# DETECT: the reconciliation, who was wrong
+
+The two evaluators were held to one answer by `tests/test_two_evaluators.py` (every shipped rule against every example event, every
+scenario input, thousands of seeded random rules and events, events and rules at the edge of every limit, hostile logic for the
+verdict) and the library and the checker by passing every `--json` answer of the suite and every coverage document through the checker.
+Each line is a finding and the side that changed (L library, C checker, D design).
+
+| Ruling | Finding | Wrong |
+|---|---|---|
+| K1 | the checker's hash recomputation failed on every rule and fixture: it did not know `review_date` (rules) and `replaces` (fixtures), which the library keeps and the design lacked | C, D |
+| K2 | the checker expected a stored request `status` and `closed_by` that design 1.4 lists and D10 forbids | C, D |
+| K3 | design 1.6 said only approved rules count; decisions.md said nothing; both sides counted without approval | L, C, D |
+| K4 | the library listed superseded versions as uncounted, the checker left them out | C |
+| K5 | the checker followed `replaces` from superseded versions | C |
+| K6 | the checker's evaluator folded case with `lower()` (the design says after the one-line reading) and did not bound the event; a NaN in an event passed its size check | C |
+| K7 | invalid against over-limit: the library let the first problem decide, the checker always `invalid`; unknown node keys, empty field names and float `in` entries were ignored or valid in the checker and invalid in the library; depth of a position that is not a node differed | L, C |
+| K8 | the checker linked fixtures by the rule's list, the library by the fixture's `rule_id` | C |
+| K9 | an unknown `must_fire` root: `did not fire` against `inconclusive`; evasion gaps for invalid logic; the order of the reasons | L |
+| K10 | the `fixtures` word for invalid logic with only an evasion fixture | C |
+| K11 | a wrong-typed window or threshold: stored null against a refusal | L |
+| K12 | floats were stored; the contract has no float in a hashed document | L |
+| K13 | sources compared exactly in the checker; a bare list accepted as a sources file | C |
+| K14 | out-of-range correlation numbers: hard in the checker, a failed check in the library | C |
+| K15 | a fixture without an event: hard in the checker, stored and `invalid` in the library | C |
+| K16 | the reasons cap and cut wording differed (`cut: N reasons not shown`, `cut: N more reasons`) | C |
+| K17 | the hook returned nothing; the checker could not tell a write's problems from a damaged folder (its `view` and `before`) | L |
+| K18 | the checker did not read `describe`, `catalogue` or the `test` answer's real shape | C |
+| K19 | a decision on a correlation: the library writes it, the checker notes it; kept | none |
+| K20 | the shipped examples had no approvals and the coverage documents were never compared | L |

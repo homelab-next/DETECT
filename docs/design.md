@@ -1,6 +1,6 @@
 DETECT: Detection content as data — design of the first slices
 
-Date: 2026-12-07. Status: design for stages A and B. Package `detectlib`, command `detect`, token `detect`.
+Date: 2026-12-07, amended 2026-12-08 by the reconciliation (the rulings K1 to K20 in `docs/decisions.md`; section 17 here). Status: design for stages A and B. Package `detectlib`, command `detect`, token `detect`.
 Python 3.11+, standard library only. Apache-2.0.
 
 Sources: the family's shared contract, the decisions in `docs/decisions.md` and the outline. This design overrides the
@@ -62,6 +62,7 @@ A detection rule, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"detect-rule/1"` |
 | `id` | string | `det.<slug>`, lower-case letters, digits, dots and hyphens in the slug; unique within the data folder |
+| `version` | integer | 1 or more; a rule is written once as `det.<slug>@<version>`; the highest version is live, the earlier ones `superseded` (K1) |
 | `title` | string | the rule title, max 1000 characters, folded to a single printable line |
 | `summary` | string | what the rule detects, one paragraph, max 1000 characters |
 | `attack` | list of strings | ATT&CK technique, tactic, group or software IDs used as tags; at most 50 entries |
@@ -71,10 +72,14 @@ A detection rule, stored as JSON. Fields:
 | `triage` | table or null | `{meaning, benign_lookalikes, first_checks, open_incident_when, hunt_refs, clear_refs}`; each text field max 1000 characters; `hunt_refs` and `clear_refs` are lists of `<token>:<id>` strings; null when no triage guidance |
 | `fixtures` | list of strings | names of fixture files (file names relative to the data folder), at most 50 entries |
 | `replaces` | string or null | the rule id of the rule this one replaces |
+| `review_date` | string or null | `YYYY-MM-DD`: with `--as-of` a later date gives the flag `review-due` (K1) |
+| `references_checked` | boolean | whether the references in `triage` were checked against a catalogue snapshot (4.5); default false |
+| `catalogue` | table or null | `{library, version, content_sha256}` of the snapshot used (4.5) |
+| `item_sha256` | string or null | the item's `sha256` in that snapshot (4.5) |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
-| `content_hash` | string | SHA-256 of the canonical JSON of the document's fields |
+| `content_hash` | string | SHA-256 of the canonical JSON of every key the schema defines except `content_hash` (family ruling 1) |
 
 A rule record holds NO `state` field and NO `trust_status` field. Both are computed on every read (section 8).
 
@@ -86,16 +91,18 @@ An example event fixture, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"detect-fixture/1"` |
 | `id` | string | `fix.<slug>`, lower-case letters, digits, dots and hyphens in the slug; unique within the data folder |
+| `version` | integer | 1 or more, as for a rule: `fix.<slug>@<version>`; only the live version is run |
 | `rule_id` | string | the `det.<slug>` id of the rule this fixture belongs to |
 | `expect` | string | `"must_fire"`, `"must_not_fire"` or `"evasion"` |
 | `reason` | string | a one-line reason for the fixture, max 1000 characters |
-| `event` | table | the generic event shape: a nested table of JSON values (texts, integers, booleans, lists, nested objects); at most 500 keys in all |
+| `event` | table | the generic event shape: a nested table of JSON values (texts, integers, booleans, null, lists, nested objects; no float is stored, K12); bounded by 4.7 (64 KiB, depth 8, 500 keys). An absent, non-table or over-limit event is stored and makes the fixture `invalid` (K15) |
+| `replaces` | string or null | the fixture id of the fixture this one replaces (K1) |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
 | `content_hash` | string | SHA-256 of the canonical JSON of the document's fields |
 
-A fixture record holds NO `state` field. State is computed on every read (section 8).
+A fixture says which rule it tests by `rule_id` (an id without a version: every version of that rule is run against it, K8); the rule's own `fixtures` list names them and is checked for gaps, it is not what links them. A fixture record holds NO `state` field. State is computed on every read (section 8).
 
 ### 1.3 `detect-correlation/1`
 
@@ -105,11 +112,12 @@ A correlation definition, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"detect-correlation/1"` |
 | `id` | string | `corr.<slug>`, lower-case letters, digits, dots and hyphens in the slug; unique within the data folder |
+| `version` | integer | 1 or more, as for a rule |
 | `rules` | list of strings | the `det.<slug>` ids of the rules combined; at least 2, at most 20 entries |
 | `entity_field` | string | the dotted field name the rules share; max 1000 characters |
-| `window_seconds` | integer | the time window in seconds; must be between 1 and 86400 |
+| `window_seconds` | integer | the time window in seconds; between 1 and 86400 for `correlation-check` to pass: a value outside is stored and fails the check, it is not refused (K14); a wrong type is read as absent, default 3600 (K11) |
 | `scores` | list of tables | each `{rule_id, score}`; `score` is an integer between 1 and 100; at most 20 entries |
-| `threshold` | integer | the score threshold; must be between 1 and 100 |
+| `threshold` | integer | the score threshold; between 1 and 100 for the check to pass (K14); a wrong type is read as absent, default 50 (K11) |
 | `replaces` | string or null | the correlation id this one replaces |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
@@ -129,15 +137,13 @@ A request for a new or changed rule, stored as JSON. Fields:
 | `technique` | string | the ATT&CK technique id the request concerns, max 1000 characters |
 | `why` | string | why the request was raised, max 1000 characters |
 | `source_ref` | string or null | a reference to the source of the request (e.g. a LEARN proposal id, a HUNT gap id), max 1000 characters |
-| `status` | string | `"open"` or `"closed"`; default `"open"` |
-| `closed_by` | string or null | the DEC id that closed this request, or null |
 | `replaces` | string or null | the request id this one replaces |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
 | `content_hash` | string | SHA-256 of the canonical JSON of the document's fields |
 
-A request record holds NO `state` field. State is computed on every read (section 8).
+A request record holds NO `state`, NO `status` and NO `closed_by` field: a request is `open` or `closed` by the decisions that count on it, derived on every read, never stored (K2). A stored `status` or `closed_by` is a computed field and a hard problem for the checker (D10).
 
 ### 1.5 `detect-decision/1`
 
@@ -147,7 +153,7 @@ A decision is its OWN record, never fields on another record. Written by `detect
 |---|---|---|
 | `schema` | string | `"detect-decision/1"` |
 | `id` | string | `DEC-NNNN`, four digits, sequential within the data folder |
-| `target` | string | the record id this decision is about (rule, fixture, correlation, or request) |
+| `target` | string | the key of the record this decision is about: a rule version (`det.x@2`) or a request (`DRQ-0001`); the library also accepts a fixture or correlation, which the checker notes (K19) |
 | `target_sha256` | string | SHA-256 of the target record's canonical JSON |
 | `decision` | string | `"approve"` or `"reject"` |
 | `by` | string | the person who decided |
@@ -180,7 +186,7 @@ The coverage document produced by `detect coverage`. Fields:
 | `awaiting_source` | list of tables | each `{rule_id, source}`; rules whose telemetry source is not in the supplied sources list |
 | `sources` | list of strings | the sources list used, or empty when none was supplied |
 
-Only `approved-stated` rules are counted; others are labelled with their state. DETECT never writes into the private
+A rule is counted only when it is `approved-stated` (K3: approval is needed to count) and meets every condition of 5.1; any other rule is listed under `uncounted` with its exact reason, `"not approved"` for a rule that passes and has no standing approval. The approval is a claim written in a file, not an authenticated record, and every answer that names a counted rule says so. A superseded version is listed under `uncounted` as `"superseded by <key>"` (K4). DETECT never writes into the private
 overlay or any library: a person or the host places the file.
 
 ### 1.7 The generic event shape
@@ -287,8 +293,8 @@ Values are JSON values, not strings to parse. Each operator takes a specific JSO
 | `contains` | text | case-insensitive substring unless `case: true`; the field value must contain the value as a substring | not applicable; `unknown` | `unknown` | `unknown` |
 | `startswith` | text | case-insensitive prefix unless `case: true`; the field value must start with the value | not applicable; `unknown` | `unknown` | `unknown` |
 | `endswith` | text | case-insensitive suffix unless `case: true`; the field value must end with the value | not applicable; `unknown` | `unknown` | `unknown` |
-| `in` | JSON list of texts or numbers | case-insensitive membership unless `case: true`; the value is a JSON list of texts; the field value must appear in that list | the value is a JSON list of integers; the field value (must be an integer) must appear in that list | `unknown` | `unknown` |
-| `exists` | none (takes no value) | `true` when the field is present with any value (including empty string, null, false, 0, empty list); `false` when absent | same | `false` (the one operator that is never `unknown`) | `false` |
+| `in` | JSON list of texts or integers (an entry that is a float, a boolean, a list or null makes the logic invalid, K7) | case-insensitive membership unless `case: true`; the value is a JSON list of texts; the field value must appear in that list | the value is a JSON list of integers; the field value (must be an integer) must appear in that list | `unknown` | `unknown` |
+| `exists` | none (takes no value: a `value` key makes the logic invalid, K7) | `true` when the field is present with any value (including empty string, null, false, 0, empty list); `false` when absent | same | `false` (the one operator that is never `unknown`) | `false` |
 | `gte` | integer | not applicable; `unknown` | the field value (must be a JSON integer) must be >= the value (a JSON integer); a float, a boolean or a numeric text is the wrong type: `unknown` | `unknown` | `unknown` |
 | `lte` | integer | not applicable; `unknown` | the field value (must be a JSON integer) must be <= the value (a JSON integer); a float, a boolean or a numeric text is the wrong type: `unknown` | `unknown` | `unknown` |
 
@@ -301,7 +307,12 @@ text comparison is simple lower-casing of both sides after the one-line reading;
 ### 2.4 Limits
 
 Nothing is ever truncated to fit a limit. A rule over a limit is stored whole but is `logic: over-limit` with the
-exact reason, never evaluated, always `uncounted`.
+exact reason, never evaluated, always `uncounted`. The tree is walked once, a node before its children, children in order;
+every position counts for depth, whether a node is there or not (the root is level 1). A limit passed anywhere makes the
+logic `over-limit` (the first limit met in that walk gives the reason) even when the logic is also invalid; else the first
+problem met makes it `invalid`; else it is `valid` (K7). A node holds only the keys of its kind (`op` and `children`, `op` and
+`child`, `op`, `field`, `value`, `case`); an unknown key, an empty field name and a `case` that is not true or false make the
+logic invalid.
 
 | Limit | Value | Behaviour when exceeded |
 |---|---|---|
@@ -326,7 +337,7 @@ The reference evaluator is a pure function: `evaluate(rule_logic, event) -> {res
 
 Numbered steps:
 
-1. Check the rule logic for validity (section 3.5). If invalid or over-limit, return `{result: "unknown", fired: false, reasons: [<the reason>]}`.
+1. Check the rule logic for validity (section 3.5) and the event for its limits (4.7). If the logic is invalid or over-limit, or the event is over a limit, return `{result: "unknown", fired: false, reasons: [<the reason>]}` (K6: both evaluators bound the event).
 2. Parse the rule logic tree from the `logic` field of the rule record.
 3. For each field name in the tree, look up the field in the event by splitting the dotted name at `.` and following through nested objects with exactly matching keys (same case). A list on the path, or a non-object, is the wrong type: `unknown`.
 4. If the field is missing from the event, the condition evaluates to `unknown` with reason `"missing field: <name>"`.
@@ -354,7 +365,7 @@ The evaluator is bounded by:
 - No regular expressions: no backtracking or catastrophic patterns.
 - Each operator is O(n) or O(n*m) in the input length: no exponential behaviour.
 
-The cost of evaluation is bounded by (conditions) x (value length + field value length).
+The cost of evaluation is bounded by (conditions) x (value length + field value length): each text is read once in one evaluation. The result is `true`, `false` or `unknown` (the library prints the texts, the checker's evaluator the values True, False, None): two evaluators agree when they give the same result and the same `fired`, whatever each prints; the wording of `reasons` is not compared (K6).
 
 ### 3.4 What it reports for a missing or wrong-typed field
 
@@ -462,7 +473,7 @@ on the read, staleness is not known and the answer says so in `notes`; it is nev
 | Fixture names per rule | 50 | Names beyond 50 are dropped; the answer states `"cut: N fixture names not stored"` and `cut: true` |
 | Rules per correlation | 20 | Rules beyond 20 are dropped; the answer states `"cut: N rules not stored"` and `cut: true` |
 | Scores per correlation | 20 | Scores beyond 20 are dropped; the answer states `"cut: N scores not stored"` and `cut: true` |
-| Event fields per fixture | 200 | Fields beyond 200 are dropped; the answer states `"cut: N event fields not stored"` and `cut: true` |
+| Event fields per fixture | none | R7 overrides the cut of 200: an event is stored whole and judged on every read by 4.7 |
 
 A cut is never silent: the answer carries `cut: true` and `data.more` says how many were left out.
 
@@ -475,7 +486,7 @@ fixture `invalid` and the rule `uncounted` with the reason.
 
 ### 5.1 Exactly when a rule counts
 
-A rule COUNTS only when ALL of the following hold:
+A rule COUNTS only when ALL of the following hold (conditions 1 to 6 are the passing of the example events, 7 is a person's stated claim):
 
 1. The rule is live (not superseded by another rule).
 2. The rule's logic is valid and within limits (not `logic: invalid` or `logic: over-limit`).
@@ -483,10 +494,11 @@ A rule COUNTS only when ALL of the following hold:
 4. The rule has at least one `must_not_fire` fixture.
 5. Every `must_fire` fixture gives the expected definite result: root evaluates to `true`.
 6. Every `must_not_fire` fixture gives the expected definite result: root evaluates to `false`.
+7. The rule is `approved-stated`: a stated decision bound to this rule version's hash and winning (7.3, 8.1) says `approve` (K3). Approval is needed to count; it is the last condition looked at, so a rule that also fails another shows that reason.
 
 A fixture expectation is met only by a definite result: `must_fire` needs root `true`; `must_not_fire` needs root
 `false`. An `unknown` root does NOT meet `must_not_fire`: the fixture is listed as `inconclusive` and the rule is
-`uncounted` with the reason `"a fixture is inconclusive"`.
+`uncounted` with the reason `"a fixture is inconclusive"`. The same holds for `must_fire`: an `unknown` root is `inconclusive` for every expectation (K9).
 
 If any condition fails, the rule is listed under `uncounted` with the exact reason.
 
@@ -503,21 +515,27 @@ If any condition fails, the rule is listed under `uncounted` with the exact reas
 | Rule has invalid logic | `"rule has invalid logic: <reason>"` |
 | Rule has over-limit logic | `"rule has over-limit logic: <reason>"` |
 | Rule has no fixtures at all | `"rule names no fixtures"` |
-| A fixture event is over a limit | `"fixture <fixture_id> is invalid: <reason>"` |
+| A fixture event is over a limit, absent or not a table | `"fixture <fixture_id> is invalid: <reason>"` |
+| A superseded version of a rule | `"superseded by <key>"` (the later version, then any rule that names it in `replaces`, comma separated) |
+| Passes everything, no standing approval | `"not approved"` |
+
+When several reasons hold the order is: superseded; no logic; invalid or over-limit logic; no fixtures; an invalid fixture; no `must_fire`; no `must_not_fire`; a `must_fire` that did not fire; a `must_not_fire` that fired; an inconclusive fixture; not approved (K9). `<fixture_id>` and `<key>` are keys, `id@version`. A rule awaiting its source is listed only under `awaiting_source`.
 
 ### 5.3 `evasion_gaps`
 
-An `evasion` fixture is listed under `evasion_gaps` unless the root is `true`. Evasion gaps never change coverage.
+An `evasion` fixture is listed under `evasion_gaps` unless the root is `true`, for every live rule that is not awaiting its source, whether its logic is valid or not (K9): the reason is `"evasion fixture did not fire: root false"`, `"...: root unknown"` (an unknown root, or a logic that is not evaluated) or `"evasion fixture is invalid: <reason>"`. Evasion gaps never change coverage.
 A rule may have evasion gaps and still count.
 
 ### 5.4 `awaiting-source` and the sources list
 
 `detect coverage [--sources FILE]` reads a sources list file (a JSON file with a `sources` key holding a list of
 strings). A rule whose `telemetry.source` is not in the supplied sources list is `awaiting-source`: listed apart,
-never counted. When no sources file is supplied, no rule is `awaiting-source` and the answer says in `notes` that
+never counted. A source is matched by the one-line reading of its words with case folded; a rule that states no source is awaiting when a list is given; a file that is not `{"sources": [texts]}` (a bare list, say) counts as not supplied, with a note (K13). When no sources file is supplied, no rule is `awaiting-source` and the answer says in `notes` that
 sources were not checked.
 
 ### 5.5 The per-technique result
+
+Only technique-shaped tags (`T` and four digits, optionally `.` and three) are rows; a tactic, group or software tag is a tag and never a row; a sub-technique does not cover its parent (K16 settles the rest of this reading).
 
 Coverage is per technique: for each ATT&CK technique id in the `attack` tags of counted rules, the technique is
 listed with the rule ids that count for it. Tags alone never count: a rule with a technique tag but no passing
@@ -528,7 +546,7 @@ awaiting-source.
 
 When ASSESS asks "is technique T covered", DETECT answers from the `counted` list in `detect-coverage/1`. If T
 appears in `counted`, the answer is the list of rule ids. If T does not appear, the answer is the reason from
-`uncounted` or `awaiting_source`, or `"no rule targets technique T"`.
+`uncounted` or `awaiting_source`, or `"no rule targets technique T"`. `covered T` names only counted rules, so only approved-stated ones, and says in words that the approval is a claim written in a file, not an authenticated record.
 
 ## 6. Correlation definitions and requests
 
@@ -622,8 +640,10 @@ The `fixtures` result is computed on every read: `pass`, `fail`, or `missing`.
 | Condition | Result |
 |---|---|
 | The rule has at least one `must_fire` and one `must_not_fire` fixture, and all give the expected definite result | `pass` |
-| The rule has fixtures but at least one gives the wrong result or is inconclusive | `fail` |
-| The rule has no fixtures at all | `missing` |
+| A `must_fire` or `must_not_fire` fixture does not give its expected definite result (wrong or inconclusive), or any fixture is invalid | `fail` |
+| Otherwise: no fixtures at all, or one of the two required kinds absent (an evasion fixture alone is not one) | `missing` |
+
+A rule whose logic is not valid has every fixture `inconclusive`: with a `must_fire` or `must_not_fire` fixture it is `fail`, with none it is `missing` (K10).
 
 ### 8.4 Why passing fixtures is not `tested`
 
@@ -649,6 +669,9 @@ the highest status a record can state is `drafted`.
 | `reject` | `ID --by N --date D --reason R [--json]` | `library-answer/1` | done | — | refused (duplicate ID) | unknown ID |
 | `coverage` | `[--sources FILE] [--as-of D] [--json]` | `library-answer/1` | done | — | refused | — |
 | `correlation-check` | `ID [--json]` | `library-answer/1` | done | — | refused | unknown ID |
+| `test` | `[RULE] [--as-of D] [--json]` | `library-answer/1`: `data.rules[]`, each `{rule, logic, logic_reason, fixtures, uncounted, results[{fixture, expect, result, root, reasons}]}` | done | — | refused | unknown ID |
+| `covered` | `TECHNIQUE [--sources FILE] [--as-of D] [--json]` | `library-answer/1` | done | — | refused | — |
+| `check` | `[--catalogue FILE]... [--sources FILE] [--as-of D] [--json]` | `library-answer/1`: the independent checker over the data folder | clean | only notes | a problem (the problems are `error.problems`) | folder unreadable |
 | `request-close` | `ID --by N --date D [--json]` | `library-answer/1` | done | — | refused | unknown ID |
 
 ### 9.2 Exit codes
@@ -858,14 +881,22 @@ D72. A rule with invalid or over-limit logic is never in the counted list.
 D73. A counted rule's every `must_fire` and `must_not_fire` fixture recomputes to the expected definite result with the checker's own evaluator.
 D74. Coverage holds no technique whose only rules are uncounted or awaiting-source.
 D75. Nothing in the records is truncated to fit a rule logic limit.
+D76. A counted rule is `approved-stated`: approval is needed to count; a rule that passes and has no standing approval is listed `uncounted` with the reason `"not approved"`.
+D77. A superseded version of a rule is never counted and is listed `uncounted` as `"superseded by <key>"`.
+D78. A request holds no `status` and no `closed_by`: both are derived from the decisions.
+D79. A record holds no floating-point number: it has no canonical JSON; intake reads one as null with a gap note.
+D80. The two evaluators (the library's and the checker's) and the two logic validators agree: the same `true`, `false` or `unknown`, the same `fired`, the same `valid`, `invalid` or `over-limit`.
 
 ## 14. Testing
 
 ### 14.1 Independent checker
 
-An independent checker is written by a different author than the builder. It reads the design and the invariants
-(D01–D75) and checks that the implementation satisfies each one. The checker imports neither the package nor the
-builder's test code.
+An independent checker (`detectlib/lint.py`) is written by a different author than the builder, with its own evaluator. It reads
+the design and the invariants (D01–D80) and checks them over a data folder, an answer or a coverage document. It imports nothing
+of the package, no regular expression module and no `re` is applied to rule or event content. The library imports it: every real
+write is checked before it is kept (the hook refuses, exit 1, with the checker's reasons and writes nothing, only for a hard
+problem the write would ADD), `detect check` runs it, and every `--json` answer in the tests, every coverage document the library
+prints, passes through `check_answer` and `check_coverage` (`tests/test_two_evaluators.py` holds the two evaluators to one answer).
 
 ### 14.2 Leaf-mutation
 
@@ -936,6 +967,49 @@ behind. No test reads from or writes to the user's home folder.
 - Regular expressions and wildcards in rule logic.
 - Fetching a library's catalogue: these slices only read snapshot files a person or the host supplies.
 
+## 17. Settled points
+
+The builder made 24 design points while building and the independent checker 20 while it was written; the reconciliation folded them
+into this one table. Where the texts were silent or contradicted each other the reading below is the design; `docs/decisions.md`
+("Rulings of the reconciliation", K1 to K20) says who was wrong, and each ruling has a test in `tests/test_rulings.py`. The last
+column names the side that had to change: L the library, C the checker, D the design text, none where both read it alike.
+
+| Point | Settled reading | Changed |
+|---|---|---|
+| Versions and paths (design 1.10) | a rule, fixture or correlation is the file `<id>@<version>.json` with an integer `version` of 1 or more; the highest version is live, the earlier ones `superseded`; a record that names another id in `replaces` supersedes every version of it; only the LIVE version of a record says what it replaces; a record naming itself is a note; a cycle is a hard problem; a `replaces` naming nothing stored is a gap (family ruling 4). A bare id means its highest version. | C |
+| Which fixtures run for a rule | the fixture's `rule_id` (K8); the rule's `fixtures` list names them and is checked for gaps (a name matching no stored fixture, a fixture whose `rule_id` is another rule, a live fixture no version lists: gaps and notes); a name matches by key, id, file name or `fixtures/` path | C |
+| Hashes | family ruling 1 over the keys the schema defines (K1): the tables of section 1 list `version`, `review_date` (rule), `replaces` (fixture) and the reference keys; an undefined key is a note and changes neither hash | D, C |
+| Request status and closure | derived, never stored (K2); `request-close` is an `approve` decision on a request; `approve` and `reject` close one too | D, C |
+| Approval | needed to count (K3) | L, C, D |
+| The winning decision | the non-stale one with the later `date`, then the higher DEC number; an unknown decision word counts for nothing and is noted; an invalid date sorts before every real one | D |
+| Decision targets | a rule version or a request; the library accepts a fixture or a correlation too and the checker notes it (K19); a decision naming a decision or an unstored record is hard | none |
+| Validity and limits | K7: a limit passed anywhere is `over-limit`, else the first problem is `invalid`; every position counts for depth; the walk is iterative and stops at the first limit | L, C |
+| Operator details | `exists` takes no `value`; `case` must be true or false; an `in` list holds texts and integers, mixed is valid, empty is valid and never matches, a float, boolean, list or null entry is invalid; an integer field against a list of texts is `false`; an empty field name, a key the node does not take, a missing `value` and a value of another type are invalid | C |
+| Text comparison | simple lower-casing of the one-line reading (NFKC, format characters out, white space folded, other controls out, stripped) of both sides; `case: true` compares the texts as they are; each text is read once per evaluation | C |
+| Event limits | 64 KiB of compact UTF-8 JSON, depth 8 (the event is level 1, every nested table or list one more), 500 keys in all; R7 overrides the cut of 200 fields; an absent, non-table, over-limit, non-finite or lone-surrogate event is `invalid` (K15), and `evaluate` itself refuses such an event (unknown, one reason) | C, L |
+| Evaluator result | `result` is true, false or unknown, `fired` only for true; the two evaluators are compared on those two, whatever each prints (K6); `reasons` lists each unknown condition and the conditions that decided, at most 50, past that the first 49 and `cut: N more reasons`; the wording of a deciding reason is not compared | none |
+| Per-fixture words | `met`, `not-met`, `inconclusive`, `invalid`; an unknown root is `inconclusive` for every expectation (K9); `invalid` is an event that is absent, over a limit or not a table | L |
+| The `fixtures` word | K10: `fail`, `pass` or `missing` as 8.3 says | L, C |
+| The one reason | the order of 5.2; superseded versions are listed (K4); `not approved` comes last; a rule awaiting its source is only under `awaiting_source` | C, L |
+| Techniques | only technique-shaped tags (`T` and four digits, optionally `.` and three), upper-cased, are rows; no roll-up of a sub-technique; `covered X` matches any tag exactly, case aside, and keeps an unknown technique as text (`(empty)` for none) | none |
+| `generated`, row caps | `generated` is the `--as-of` date or null (nothing reads a clock) with a note; a list of more than 200 rows is cut and counted (`cut:`, exit stays 0 for a limit of rows) | none |
+| Evasion gaps | K9 (5.3) | L |
+| Correlation check | an answer (exit 0, `result: pass` or `fail`, each check listed), not exit 1; the checks of 6.1 plus 2 to 20 rules and every score naming a rule of the correlation; a window, score or threshold out of range is a failed check, never a refusal (K14); a correlation never counts for coverage | C |
+| Wrong-typed numbers | a `window_seconds` or `threshold` that is not a whole number is read as absent: the default with its `defaults` row and the gap `wrong type: ... read as missing` (K11) | L |
+| Intake odds | a missing or invalid id is made from the file's name with a gap note; TOML dates and times are stored as ISO text; a non-finite number and every float are stored as null with a gap note, because a record holds no float (K12); a lone surrogate becomes U+FFFD; a file nested deeper than 200 levels is unreadable | L |
+| `review_date` | an optional date on a rule; with `--as-of` a later date gives `review-due` and a gap; `lapsed` has no record here and is not built | D, C |
+| Exit 3 on a cut text | an answer with a `cut:` note is exit 3; a limit of rows is `cut: true` with the rest counted and stays exit 0 | none |
+| The checker hook | called once per write with the folder as it would be and as it is; only the hard problems the write would add refuse it | L |
+| The overlay | `detect/sources.toml`, private rules, fixtures and correlations, snapshots: added caution only; a private rule cannot be decided here, so it is `not approved` and never counts; a private fixture can only make a public rule fail; the checker does not read the overlay | L |
+| The danger screen | applied to every text of a record that is shown, event and logic values included; a text such as a long run of letters is withheld as `obscured`, a 64-digit hexadecimal text is not | none |
+| Sources | matched by the one-line reading with case folded (K13); a rule with no source is awaiting when a list is given; with `--sources` and a private list both given a source must be in both | C |
+| Stored record size | at most 1 MiB (the family's limit) | none |
+| References | a rule holds one `catalogue` and one `item_sha256`; the entries of that library are checked against its snapshot, the first against `item_sha256`; entries of another library are not checked and say why in `defaults`; a snapshot with the same content hash that lacks the item is hard, with another content hash it is stale | none |
+| Design contradictions kept as notes | a stored text over its cap is hard (it should have been cut with a note); a date is not a clock time, a clock time in an answer text is hard; a float in an event is the wrong type for a numeric operator and is stored as null | none |
+| Nothing flag-shaped is required to be detected | a logic value or a `must_fire` event text shaped like a regular-expression flag or a command line is a note | none |
+| What the checker does not read | the danger screen's rows, the private overlay and the library's code; intake commands are not run | none |
+| `describe` and `catalogue` | bare documents (`library-describe/1`, `library-catalogue/1`), not answers; the checker reads both (`check_answer`); the trust words in `describe` are exactly skeleton, drafted, reviewed, tested | none |
+
 ## Family rulings that hold here
 
 These were settled while the sibling libraries were built and reconciled. They hold in this design wherever it is silent,
@@ -987,7 +1061,6 @@ Each question states the default used unless told otherwise.
    exits 0 with a note; rejecting an already-rejected record exits 0 with a note.
 6. **Should the `severity` field be settable after intake?** Default: no, it is set at intake. Changing it requires
    writing a new record, which is a person's action outside DETECT's commands.
-7. **Should `detect coverage` include records with no decision?** Default: yes, all live records are considered;
-   those without a winning approve decision are labelled with their state.
+7. **Should `detect coverage` include records with no decision?** Answered by the reconciliation (K3): a rule with no standing approval is listed under `uncounted` as `"not approved"` and never counts.
 8. **Should `detect correlation-check` also verify that the correlation's rules have passing fixtures?** Default:
    no, it only checks that the rules exist and are live; fixture checking is the coverage command's job.

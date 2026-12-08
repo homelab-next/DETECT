@@ -74,11 +74,21 @@ def _is_int(value):
     return type(value) is int
 
 
-def _same(a, b, case):
-    return a == b if case else reading(a).lower() == reading(b).lower()
+class _Lower:
+    """The lower-cased one-line reading of texts, each read once in one evaluation: the same field text is not read again for
+    every condition, which keeps the cost at (conditions) x (value length + field value length)."""
+
+    def __init__(self):
+        self.cache = {}
+
+    def __call__(self, value):
+        found = self.cache.get(value)
+        if found is None:
+            found = self.cache[value] = reading(value).lower()
+        return found
 
 
-def _leaf(node, event):
+def _leaf(node, event, lower):
     """(True | False | None, the reason it is unknown or None)."""
     op, field = node["op"], node["field"]
     found, value = _lookup(event, field)
@@ -98,19 +108,22 @@ def _leaf(node, event):
         if isinstance(want, str):
             if not isinstance(value, str):
                 return None, f"wrong type: {field} expected text"
-            return _same(value, want, case), None
+            return (value == want if case else lower(value) == lower(want)), None
         if not _is_int(value):
             return None, f"wrong type: {field} expected integer"
         return value == want, None
     if op == "in":
         if isinstance(value, str):
-            return any(isinstance(entry, str) and _same(value, entry, case) for entry in want), None
+            if case:
+                return value in [entry for entry in want if isinstance(entry, str)], None
+            mine = lower(value)
+            return any(isinstance(entry, str) and lower(entry) == mine for entry in want), None
         if _is_int(value):
             return any(_is_int(entry) and entry == value for entry in want), None
         return None, f"wrong type: {field} expected text or integer"
     if not isinstance(value, str):
         return None, f"wrong type: {field} expected text"
-    left, right = (value, want) if case else (reading(value).lower(), reading(want).lower())
+    left, right = (value, want) if case else (lower(value), lower(want))
     if op == "contains":
         return right in left, None
     if op == "startswith":
@@ -120,7 +133,7 @@ def _leaf(node, event):
 
 class _Walk:
     def __init__(self, event):
-        self.event, self.count = event, 0
+        self.event, self.count, self.lower = event, 0, _Lower()
 
     def node(self, node):
         """(value, decided, unknowns): decided and unknowns are lists of (position of the condition, reason)."""
@@ -140,7 +153,7 @@ class _Walk:
             return (None if value is None else not value), decided, unknowns
         position = self.count
         self.count += 1
-        value, why = _leaf(node, self.event)
+        value, why = _leaf(node, self.event, self.lower)
         if value is None:
             return None, [], [(position, why)]
         return value, [(position, f"{node['field']} {op}: {'true' if value else 'false'}")], []

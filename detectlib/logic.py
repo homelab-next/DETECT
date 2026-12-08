@@ -29,12 +29,20 @@ TEXT_OPERATORS = ("contains", "startswith", "endswith")
 REASON_CAP = 40
 
 
+def _drop(value, categories):
+    """The text without the characters of these categories that are not white space; found among the distinct characters only, so
+    the work on a long text is the speed of the C library."""
+    bad = {ord(c): None for c in set(value) if unicodedata.category(c) in categories and not c.isspace()}
+    return value.translate(bad) if bad else value
+
+
 def reading(value):
     """The one-line reading of a text: NFKC; format characters out; white space folded to one space; the other control
     characters out; stripped. Case-insensitive comparison lower-cases the reading (simple lower-casing, not locale-aware)."""
-    value = unicodedata.normalize("NFKC", value)
-    value = " ".join("".join(c for c in value if unicodedata.category(c) != "Cf").split())
-    return " ".join("".join(c for c in value if unicodedata.category(c) not in ("Cc", "Cs")).split())
+    if not value.isascii():
+        value = unicodedata.normalize("NFKC", value)
+    value = " ".join(_drop(value, ("Cf",)).split())
+    return " ".join(_drop(value, ("Cc", "Cs")).split())
 
 
 def _shown(value):

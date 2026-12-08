@@ -2,7 +2,7 @@
 import unittest
 
 from . import make_examples
-from .support import EXAMPLES, KINDS, inproc, tmp, release
+from .support import CATALOGUES, EXAMPLES, INPUTS, KINDS, inproc, tmp, release
 
 
 def files(root):
@@ -58,6 +58,18 @@ class Examples(unittest.TestCase):
         code, doc, _ = inproc(["list"])
         self.assertEqual(code, 0)
         self.assertFalse([n for n in doc["notes"] if n.startswith(("left out", "bad value", "missing field", "duplicate"))])
+
+    def test_the_examples_lint_clean_with_only_the_seven_expected_notes(self):
+        """exit 3 and no problem: a decision on a correlation (D12), the broken correlation (four D58 notes: a rule that is not stored,
+        an entity field the rule does not read, a threshold that cannot be reached, a window out of range), the rule whose logic is
+        invalid (D66) and the one over a limit (D67): each is there on purpose, as an example of what is stored and never counted."""
+        from detectlib import lint
+        problems, notes = lint.check_folder(EXAMPLES, [CATALOGUES / "hunt-example.json"], INPUTS / "sources-example.json", "2026-06-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(n.split(" ", 1)[0] for n in notes), ["D12", "D58", "D58", "D58", "D58", "D66", "D67"])
+        code, doc, _ = inproc(["check", "--catalogue", CATALOGUES / "hunt-example.json", "--sources", INPUTS / "sources-example.json",
+                               "--as-of", "2026-06-01"])
+        self.assertEqual((code, doc["data"]["problems"], doc["data"]["notes"]), (3, 0, 7))
 
 
 if __name__ == "__main__":

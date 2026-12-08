@@ -71,17 +71,18 @@ HASH_CODE = {"rule": "D06", "fixture": "D07", "correlation": "D08", "request": "
 
 DEFINED = {
     "rule": ("schema", "id", "version", "title", "summary", "attack", "severity", "logic", "telemetry", "triage",
-             "fixtures", "replaces", "defaults", "gap_notes", "created", "content_hash", "references_checked",
-             "catalogue", "item_sha256"),
-    "fixture": ("schema", "id", "version", "rule_id", "expect", "reason", "event", "defaults", "gap_notes", "created",
-                "content_hash"),
+             "fixtures", "replaces", "review_date", "defaults", "gap_notes", "created", "content_hash",
+             "references_checked", "catalogue", "item_sha256"),
+    "fixture": ("schema", "id", "version", "rule_id", "expect", "reason", "event", "replaces", "defaults", "gap_notes",
+                "created", "content_hash"),
     "correlation": ("schema", "id", "version", "rules", "entity_field", "window_seconds", "scores", "threshold",
                     "replaces", "defaults", "gap_notes", "created", "content_hash"),
-    "request": ("schema", "id", "version", "technique", "why", "source_ref", "status", "closed_by", "replaces",
-                "defaults", "gap_notes", "created", "content_hash"),
+    "request": ("schema", "id", "version", "technique", "why", "source_ref", "replaces", "defaults", "gap_notes",
+                "created", "content_hash"),
     "decision": ("schema", "id", "target", "target_sha256", "decision", "by", "date", "reason"),
 }
 COMPUTED_KEYS = ("state", "trust_status", "logic_status", "fixtures_result", "fixtures_status", "coverage")
+REQUEST_COMPUTED = ("status", "closed_by")      # a request is open or closed by its decisions: derived, never stored
 
 GAP_TEXTS = (
     "severity not in the known list, kept as medium", "summary not stated", "title not stated",
@@ -210,107 +211,104 @@ def attack_kind(tag):
     return None
 
 
-# ---- the rule logic: validity and limits (R3, R4) -------------------------------------------------------------------
+# ---- the rule logic: validity and limits (R3, R4; ruling K7: a limit passed anywhere is over-limit, else invalid) ---------
 
-def _value_problem(op, node):
-    """None when the node's value is of a JSON type the operator takes; else the reason. Also names an over-limit."""
+NODE_KEYS = {"all": ("op", "children"), "any": ("op", "children"), "not": ("op", "child")}
+CONDITION_KEYS = ("op", "field", "value", "case")
+
+
+def _value_problems(op, node):
+    """(invalid reason or None, over-limit reason or None) of a condition's value. An `in` entry is a text or an integer (a float
+    is not a value of the grammar: R5 numeric comparison is integers only)."""
     has = "value" in node
     if op == "exists":
-        return ("invalid", "exists takes no value") if has else None
+        return ("exists takes no value", None) if has else (None, None)
     if not has:
-        return ("invalid", f"{op} has no value")
+        return f"{op} has no value", None
     v = node["value"]
-    if op == "equals":
-        if _isint(v):
-            return None
-        if _isstr(v):
-            return ("over-limit", "value over 1000 characters") if len(v) > MAX_VALUE else None
-        return ("invalid", "equals takes a text or an integer")
-    if op in ("contains", "startswith", "endswith"):
-        if not _isstr(v):
-            return ("invalid", f"{op} takes a text")
-        return ("over-limit", "value over 1000 characters") if len(v) > MAX_VALUE else None
     if op == "in":
         if not isinstance(v, list):
-            return ("invalid", "in takes a list of texts or numbers")
-        for entry in v:
-            if _isstr(entry) or _isint(entry) or isinstance(entry, float):
-                continue
-            return ("invalid", "in takes a list of texts or numbers")
+            return "in takes a list of texts or integers", None
+        over = None
         if len(v) > MAX_IN:
-            return ("over-limit", "in list over 200 entries")
-        if any(_isstr(e) and len(e) > MAX_VALUE for e in v):
-            return ("over-limit", "value over 1000 characters")
-        return None
-    if not _isint(v):   # gte, lte
-        return ("invalid", f"{op} takes an integer")
-    return None
+            over = "in list over 200 entries"
+        elif any(_isstr(e) and len(e) > MAX_VALUE for e in v):
+            over = "value over 1000 characters"
+        bad = None if all(_isstr(e) or _isint(e) for e in v) else "in takes a list of texts or integers"
+        return bad, over
+    if op in ("gte", "lte"):
+        return (None if _isint(v) else f"{op} takes an integer"), None
+    if op == "equals" and not (_isstr(v) or _isint(v)):
+        return "equals takes a text or an integer", None
+    if op != "equals" and not _isstr(v):
+        return f"{op} takes a text", None
+    return None, ("value over 1000 characters" if _isstr(v) and len(v) > MAX_VALUE else None)
 
 
 def validate_logic(logic):
-    """R3, R4. Iterative, so no depth of tree is ever recursed into. The first problem met in pre-order is kept; an invalid
-    tree is reported as invalid even when it is also over a limit."""
-    invalid = over = None
+    """R3, R4, ruling K7. Iterative, so no depth of tree is recursed into. A tree is walked node before children, children in
+    order, and every position counts for depth, a node or not (the root is level 1). The first limit passed makes the logic
+    `over-limit` and the walk stops; else the first problem met makes it `invalid`; else it is `valid`. A node holds only the keys
+    of its kind; a field name is a non-empty text."""
+    invalid = None
     conditions = 0
     stack = [(logic, 1)]
     while stack:
         node, depth = stack.pop()
-        if not isinstance(node, dict):
-            if invalid is None:
-                invalid = "no condition" if depth == 1 else "a node is not an object"
-            continue
         if depth > MAX_DEPTH:
-            over = over or "depth over 10"
+            return "over-limit", "depth over 10"
+        if not isinstance(node, dict):
+            invalid = invalid or ("no condition" if depth == 1 else "a node is not an object")
             continue
         if not node:
             invalid = invalid or "empty node"
             continue
         op = node.get("op")
+        if not _isstr(op) or (op not in NODE_KINDS and op not in OPERATORS):
+            invalid = invalid or ("node has no op" if "op" not in node else f"unknown node kind or operator: {_shown(op)}")
+            continue
         if op in NODE_KINDS:
+            extra = [k for k in node if k not in NODE_KEYS[op]]
+            if extra:
+                invalid = invalid or f"a key the node does not take: {_shown(extra[0])}"
             if op == "not":
-                child = node.get("child")
                 if "child" not in node:
                     invalid = invalid or "not has no child"
                 else:
-                    stack.append((child, depth + 1))
+                    stack.append((node["child"], depth + 1))
                 continue
             kids = node.get("children")
             if not isinstance(kids, list):
                 invalid = invalid or f"{op} has no children list"
             elif not kids:
                 invalid = invalid or f"empty node: {op} has no children"
+            elif len(kids) > MAX_CHILDREN:
+                return "over-limit", "more than 50 children in one node"
             else:
-                if len(kids) > MAX_CHILDREN:
-                    over = over or "more than 50 children in one node"
-                    continue
                 for kid in reversed(kids):
                     stack.append((kid, depth + 1))
             continue
-        if op not in OPERATORS:
-            invalid = invalid or ("node has no op" if "op" not in node else
-                                  f"unknown node kind or operator: {_shown(op)}")
-            continue
         conditions += 1
+        if conditions > MAX_CONDITIONS:
+            return "over-limit", "more than 200 conditions in all"
+        extra = [k for k in node if k not in CONDITION_KEYS]
+        if extra:
+            invalid = invalid or f"a key the node does not take: {_shown(extra[0])}"
         field = node.get("field")
         if not _isstr(field):
             invalid = invalid or "non-text field name"
         elif len(field) > MAX_VALUE:
-            over = over or "field name over 1000 characters"
+            return "over-limit", "field name over 1000 characters"
+        elif not field:
+            invalid = invalid or "empty field name"
         if "case" in node and not isinstance(node["case"], bool):
             invalid = invalid or "case is not true or false"
-        got = _value_problem(op, node)
-        if got:
-            if got[0] == "invalid":
-                invalid = invalid or got[1]
-            else:
-                over = over or got[1]
-        if conditions > MAX_CONDITIONS:
-            over = over or "more than 200 conditions in all"
-            break
+        bad, over = _value_problems(op, node)
+        if over:
+            return "over-limit", over
+        invalid = invalid or bad
     if invalid:
         return "invalid", invalid
-    if over:
-        return "over-limit", over
     return "valid", ""
 
 
@@ -352,7 +350,7 @@ def validate_event(event):
             else:
                 stack.extend((v, depth + 1) for v in value)
     try:
-        size = len(json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+        size = len(json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"))
     except (ValueError, TypeError, RecursionError, UnicodeEncodeError):
         return "invalid", "event cannot be stored as JSON"
     if size > EVENT_BYTES:
@@ -374,8 +372,22 @@ def _lookup(event, field):
     return "ok", cur
 
 
+_LOWER = {}
+
+
 def _fold_case(text, case):
-    return text if case else text.lower()
+    """R6: case-insensitive is simple lower-casing of the one-line reading (design 2.2); `case: true` compares the text as it is.
+    Each text is read once in one evaluation (`evaluate` empties the cache), which keeps the cost at conditions x length."""
+    if case:
+        return text
+    got = _LOWER.get(text)
+    if got is None:
+        if text.isascii() and text.isprintable() and text == " ".join(text.split()):
+            got = text.lower()
+        else:
+            got = fold_line(text, 10 ** 9).lower()
+        _LOWER[text] = got
+    return got
 
 
 def _condition(node, event):
@@ -445,7 +457,12 @@ def evaluate(logic, event):
     word, reason = validate_logic(logic)
     if word != "valid":
         return {"result": None, "fired": False, "reasons": [reason]}
+    ev_word, ev_reason = validate_event(event)       # R7, R8: an event over a limit is not evaluated either (ruling K6)
+    if ev_word != "valid":
+        return {"result": None, "fired": False, "reasons": [ev_reason]}
+    _LOWER.clear()
     res, reasons = _eval(logic, event)
+    _LOWER.clear()
     if len(reasons) > REASONS_CAP:
         reasons = reasons[:REASONS_CAP - 1] + [f"cut: {len(reasons) - REASONS_CAP + 1} reasons not shown"]
     return {"result": res, "fired": res is True, "reasons": reasons}
@@ -886,7 +903,7 @@ def _liststr(x, cap=None):
 
 def _generic(rep, kind, file, rec):
     for key in rec:
-        if key in COMPUTED_KEYS:
+        if key in COMPUTED_KEYS or (kind == "request" and key in REQUEST_COMPUTED):
             rep.hard("D10", file, f"holds a computed field `{key}`")
         elif key not in DEFINED[kind]:
             rep.soft(file, f"unknown key `{_shown(key)}`: it changes neither hash (family ruling 1)")
@@ -1170,15 +1187,15 @@ def _check_correlation(rep, fold, model, key):
     if len(rules) < CORR_RULES_MIN:
         rep.soft(file, "a correlation names fewer than 2 rules", "D58")
     if _isint(rec.get("window_seconds")) and not 1 <= rec["window_seconds"] <= 86400:
-        rep.hard("D58", file, "window_seconds is not between 1 and 86400")
+        rep.soft(file, "window_seconds is not between 1 and 86400: the correlation check fails", "D58")
     if _isint(rec.get("threshold")) and not 1 <= rec["threshold"] <= 100:
-        rep.hard("D58", file, "threshold is not between 1 and 100")
+        rep.soft(file, "threshold is not between 1 and 100: the correlation check fails", "D58")
     scores = rec.get("scores") if isinstance(rec.get("scores"), list) else []
     total = 0
     for s in scores:
         if isinstance(s, dict) and _isint(s.get("score")):
             if not 1 <= s["score"] <= 100:
-                rep.hard("D58", file, "a score is not between 1 and 100")
+                rep.soft(file, "a score is not between 1 and 100: the correlation check fails", "D58")
             total += s["score"]
             if _isstr(s.get("rule_id")) and s["rule_id"] not in rules:
                 rep.soft(file, f"a score names {_shown(s['rule_id'], 40)}, which is not one of the rules", "D58")
@@ -1208,8 +1225,7 @@ def _check_request(rep, fold, model, key):
     _generic(rep, "request", file, rec)
     _shape(rep, file, rec, {"schema": _isstr, "id": _isstr, "technique": _isstr, "why": _isstr,
                             "source_ref": lambda x: x is None or _isstr(x),
-                            "status": lambda x: x in ("open", "closed"),
-                            "closed_by": lambda x: x is None or _isstr(x), "replaces": lambda x: x is None or _isstr(x),
+                            "replaces": lambda x: x is None or _isstr(x),
                             "defaults": _liststr, "gap_notes": lambda x: _liststr(x, GAP_CAP), "created": _date,
                             "content_hash": _hex})
     if "created" in rec and _isstr(rec["created"]) and not _date(rec["created"]):
@@ -1218,13 +1234,6 @@ def _check_request(rep, fold, model, key):
     tech = rec.get("technique")
     if _isstr(tech) and tech.strip() and attack_kind(tech) != "technique":
         rep.soft(file, "technique is not shaped like an ATT&CK technique ID")
-    if "status" in rec or "closed_by" in rec:
-        closed = any(w[2] in DECISION_WORDS for w in model.decisions.get(key, ()))
-        if (rec.get("status") == "closed") != closed:
-            rep.soft(file, "the stored status disagrees with the derived one (closure is read from the decisions)", "D10")
-    cb = rec.get("closed_by")
-    if _isstr(cb) and cb not in fold.recs["decision"]:
-        rep.soft(file, f"closed_by names {_shown(cb, 20)}, which is not a stored decision: a gap", "D33")
     _gap_check(rep, file, rec, {"request names no technique": _isstr(tech) and not tech.strip(),
                                 "request states no reason": _isstr(rec.get("why")) and not rec["why"].strip()})
     _defaults_check(rep, file, rec, {})

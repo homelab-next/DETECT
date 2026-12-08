@@ -9,6 +9,7 @@ a test makes a temporary folder: it registers the removal of that exact path."""
 import copy
 import hashlib
 import json
+import os
 
 
 def tmp(test):
@@ -27,13 +28,14 @@ def sha(value):
 
 DEFINED = {
     "rule": ("schema", "id", "version", "title", "summary", "attack", "severity", "logic", "telemetry", "triage",
-             "fixtures", "replaces", "defaults", "gap_notes", "created", "content_hash", "references_checked",
-             "catalogue", "item_sha256"),
-    "fixture": ("schema", "id", "rule_id", "expect", "reason", "event", "defaults", "gap_notes", "created", "content_hash"),
+             "fixtures", "replaces", "review_date", "defaults", "gap_notes", "created", "content_hash",
+             "references_checked", "catalogue", "item_sha256"),
+    "fixture": ("schema", "id", "rule_id", "expect", "reason", "event", "replaces", "defaults", "gap_notes", "created",
+                "content_hash"),
     "correlation": ("schema", "id", "rules", "entity_field", "window_seconds", "scores", "threshold", "replaces",
                     "defaults", "gap_notes", "created", "content_hash"),
-    "request": ("schema", "id", "technique", "why", "source_ref", "status", "closed_by", "replaces", "defaults",
-                "gap_notes", "created", "content_hash"),
+    "request": ("schema", "id", "technique", "why", "source_ref", "replaces", "defaults", "gap_notes", "created",
+                "content_hash"),
 }
 SCHEMA = {"rule": "detect-rule/1", "fixture": "detect-fixture/1", "correlation": "detect-correlation/1",
           "request": "detect-request/1", "decision": "detect-decision/1"}
@@ -211,12 +213,10 @@ def records():
         "scores": [{"rule_id": "det.many-failed-logins", "score": 40}, {"rule_id": "det.archive-in-temp", "score": 40}],
         "threshold": 70, "replaces": None, "defaults": [], "gap_notes": [], "created": "2026-02-02"})
     req1 = seal("request", {"schema": "detect-request/1", "id": "DRQ-0001", "technique": "T1021",
-                            "why": "No rule covers remote sessions.", "source_ref": "clear:UND-0001", "status": "closed",
-                            "closed_by": "DEC-0005", "replaces": None, "defaults": [], "gap_notes": [],
+                            "why": "No rule covers remote sessions.", "source_ref": "clear:UND-0001", "replaces": None, "defaults": [], "gap_notes": [],
                             "created": "2026-02-03"})
     req2 = seal("request", {"schema": "detect-request/1", "id": "DRQ-0002", "technique": "T1566",
-                            "why": "A person asked for mail coverage.", "source_ref": None, "status": "open",
-                            "closed_by": None, "replaces": None, "defaults": [], "gap_notes": [], "created": "2026-02-04"})
+                            "why": "A person asked for mail coverage.", "source_ref": None, "replaces": None, "defaults": [], "gap_notes": [], "created": "2026-02-04"})
     decisions = [
         decision(1, "rule", r1b, "approve", date="2026-03-01"),
         decision(2, "rule", r6, "reject", date="2026-03-02", reason="The must_fire fixture does not fire."),

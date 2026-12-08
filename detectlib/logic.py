@@ -10,8 +10,9 @@ evaluate: a table of `all` or `any` (with a non-empty list `children`), `not` (w
     ("over-limit", reason)   within the grammar but past a limit: depth 10, 50 children in a node, 200 conditions in all, a
                              value or a field name of 1000 characters, an `in` list of 200 entries
 
-Nothing is ever cut to fit a limit. The tree is walked once, first to last (a node, then its children in order, no recursion,
-so a tree of any depth is only read as far as the first problem); the FIRST problem met decides which of the two it is. A
+Nothing is ever cut to fit a limit. The tree is walked once, first to last (a node, then its children in order, no recursion).
+A limit passed ANYWHERE makes the logic `over-limit` (the first limit met stops the walk); else the first problem met makes it
+`invalid` (ruling K7). Every position of the tree counts for depth, whether a node is there or not; the root is level 1. A
 valid tree holds at most 200 conditions and ten levels, so the walk is bounded; one that is not stops at the first problem.
 """
 
@@ -55,92 +56,92 @@ def _is_int(value):
 
 
 def _value(op, node, path):
-    """None where the value is right for the operator, else (status, reason)."""
+    """(the reason the value is wrong for the operator or None, the limit it passes or None)."""
     if op == "exists":
-        if "value" in node:
-            return "invalid", f"exists takes no value at {path}"
-        return None
+        return (f"exists takes no value at {path}", None) if "value" in node else (None, None)
     if "value" not in node:
-        return "invalid", f"{op} has no value at {path}"
+        return f"{op} has no value at {path}", None
     value = node["value"]
     if op in ("gte", "lte"):
-        return None if _is_int(value) else ("invalid", f"{op} takes a JSON integer at {path}")
-    if op in TEXT_OPERATORS:
-        if not isinstance(value, str):
-            return "invalid", f"{op} takes a text at {path}"
-    elif op == "equals":
-        if not (isinstance(value, str) or _is_int(value)):
-            return "invalid", f"equals takes a text or an integer at {path}"
-    else:  # in
+        return (None if _is_int(value) else f"{op} takes a JSON integer at {path}"), None
+    if op == "in":
         if not isinstance(value, list):
-            return "invalid", f"in takes a list of texts or integers at {path}"
+            return f"in takes a list of texts or integers at {path}", None
+        over = None
         if len(value) > IN_ENTRIES:
-            return "over-limit", "in list over 200 entries"
-        for entry in value:
-            if not (isinstance(entry, str) or _is_int(entry)):
-                return "invalid", f"in takes a list of texts or integers at {path}"
-            if isinstance(entry, str) and len(entry) > TEXT:
-                return "over-limit", "value over 1000 characters"
-        return None
-    if isinstance(value, str) and len(value) > TEXT:
-        return "over-limit", "value over 1000 characters"
-    return None
+            over = "in list over 200 entries"
+        elif any(isinstance(entry, str) and len(entry) > TEXT for entry in value):
+            over = "value over 1000 characters"
+        bad = None if all(isinstance(e, str) or _is_int(e) for e in value) else f"in takes a list of texts or integers at {path}"
+        return bad, over
+    if op == "equals" and not (isinstance(value, str) or _is_int(value)):
+        return f"equals takes a text or an integer at {path}", None
+    if op in TEXT_OPERATORS and not isinstance(value, str):
+        return f"{op} takes a text at {path}", None
+    return None, ("value over 1000 characters" if isinstance(value, str) and len(value) > TEXT else None)
 
 
 def check(logic):
-    """(status, reason): see the module's text."""
+    """(status, reason): see the module's text. The first limit passed (in the order node, then children) is the answer
+    `over-limit` and the walk stops; without one, the first problem is the answer `invalid`."""
     if not isinstance(logic, dict) or not logic:
         return "invalid", "no condition at all"
     stack = [(logic, 1, "logic")]
     conditions = 0
+    invalid = None
     while stack:
         node, depth, path = stack.pop()
         if depth > DEPTH:
             return "over-limit", "depth over 10"
         if not isinstance(node, dict):
-            return "invalid", f"a node that is not a table at {path}"
+            invalid = invalid or f"a node that is not a table at {path}"
+            continue
         op = node.get("op")
         if not isinstance(op, str):
-            return "invalid", f"a node with no op at {path}"
+            invalid = invalid or f"a node with no op at {path}"
+            continue
         if op in ("all", "any"):
             extra = sorted(k for k in node if k not in ("op", "children"))
             if extra:
-                return "invalid", f"unknown key {_shown(extra[0])} at {path}"
+                invalid = invalid or f"unknown key {_shown(extra[0])} at {path}"
             children = node.get("children")
             if not isinstance(children, list):
-                return "invalid", f"{op} has no list of children at {path}"
-            if not children:
-                return "invalid", f"empty {op} node at {path}"
-            if len(children) > CHILDREN:
+                invalid = invalid or f"{op} has no list of children at {path}"
+            elif not children:
+                invalid = invalid or f"empty {op} node at {path}"
+            elif len(children) > CHILDREN:
                 return "over-limit", "more than 50 children in one node"
-            for number in range(len(children) - 1, -1, -1):
-                stack.append((children[number], depth + 1, f"{path}.children[{number}]"))
+            else:
+                for number in range(len(children) - 1, -1, -1):
+                    stack.append((children[number], depth + 1, f"{path}.children[{number}]"))
         elif op == "not":
             extra = sorted(k for k in node if k not in ("op", "child"))
             if extra:
-                return "invalid", f"unknown key {_shown(extra[0])} at {path}"
-            if not isinstance(node.get("child"), dict):
-                return "invalid", f"not has no child table at {path}"
-            stack.append((node["child"], depth + 1, f"{path}.child"))
+                invalid = invalid or f"unknown key {_shown(extra[0])} at {path}"
+            if "child" not in node:
+                invalid = invalid or f"not has no child table at {path}"
+            else:
+                stack.append((node["child"], depth + 1, f"{path}.child"))
         elif op in OPERATORS:
             conditions += 1
             if conditions > CONDITIONS:
                 return "over-limit", "more than 200 conditions in all"
             extra = sorted(k for k in node if k not in CONDITION_KEYS)
             if extra:
-                return "invalid", f"unknown key {_shown(extra[0])} at {path}"
+                invalid = invalid or f"unknown key {_shown(extra[0])} at {path}"
             field = node.get("field")
             if not isinstance(field, str):
-                return "invalid", f"non-text field name at {path}"
-            if not field:
-                return "invalid", f"empty field name at {path}"
-            if len(field) > TEXT:
+                invalid = invalid or f"non-text field name at {path}"
+            elif len(field) > TEXT:
                 return "over-limit", "field name over 1000 characters"
+            elif not field:
+                invalid = invalid or f"empty field name at {path}"
             if "case" in node and not isinstance(node["case"], bool):
-                return "invalid", f"case is not true or false at {path}"
-            problem = _value(op, node, path)
-            if problem:
-                return problem
+                invalid = invalid or f"case is not true or false at {path}"
+            bad, over = _value(op, node, path)
+            if over:
+                return "over-limit", over
+            invalid = invalid or bad
         else:
-            return "invalid", f"unknown node kind or operator {_shown(op)} at {path}"
-    return "valid", None
+            invalid = invalid or f"unknown node kind or operator {_shown(op)} at {path}"
+    return ("invalid", invalid) if invalid else ("valid", None)

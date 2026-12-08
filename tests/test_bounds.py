@@ -94,10 +94,10 @@ class Evaluator(unittest.TestCase):
         self.assertEqual(got["result"], "false")
         self.assertLess(took, BUDGET)
 
-    def test_the_check_of_a_huge_hostile_logic_stops_at_the_first_problem(self):
+    def test_the_check_of_a_huge_hostile_logic_stops_at_the_first_limit(self):
         huge = {"op": "all", "children": [{"op": "all", "children": []}] + [{"op": "any", "children": [EQ] * 50}] * 49}
         got, took = timed(lambda: logic.check(huge))
-        self.assertEqual(got[0], "invalid")
+        self.assertEqual(got, ("over-limit", "more than 200 conditions in all"))      # a limit passed anywhere wins (K7)
         self.assertLess(took, BUDGET)
         chain = EQ
         for _ in range(100000):

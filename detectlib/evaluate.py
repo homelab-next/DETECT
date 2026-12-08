@@ -52,8 +52,8 @@ def check_event(event):
             if isinstance(child, (dict, list)):
                 stack.append((child, depth + 1))
     try:
-        size = len(json.dumps(event, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8", "surrogatepass"))
-    except (ValueError, TypeError, RecursionError):
+        size = len(json.dumps(event, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    except (ValueError, TypeError, RecursionError, UnicodeEncodeError):
         return "event cannot be read as JSON"
     return "event over 64 KiB" if size > EVENT_BYTES else None
 

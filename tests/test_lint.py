@@ -436,7 +436,7 @@ class Correlations(Base):
     def test_d58_window_out_of_range(self):
         for bad in (0, 86401, -5):
             with self.subTest(bad=bad):
-                self.assertFires(edit(L.records(), "correlations", self.NAME, lambda r: r.update(window_seconds=bad)), "D58")
+                self.assertNotes(edit(L.records(), "correlations", self.NAME, lambda r: r.update(window_seconds=bad)), "D58")
 
     def test_d58_boundaries_are_fine(self):
         for ok in (1, 86400):
@@ -444,10 +444,10 @@ class Correlations(Base):
             self.assertEqual(self.lint(recs)[0], [])
 
     def test_d58_threshold_and_score_out_of_range(self):
-        self.assertFires(edit(L.records(), "correlations", self.NAME, lambda r: r.update(threshold=101)), "D58")
-        self.assertFires(edit(L.records(), "correlations", self.NAME, lambda r: r.update(threshold=0)), "D58")
-        self.assertFires(edit(L.records(), "correlations", self.NAME, lambda r: r["scores"][0].update(score=0)), "D58")
-        self.assertFires(edit(L.records(), "correlations", self.NAME, lambda r: r["scores"][0].update(score=101)), "D58")
+        self.assertNotes(edit(L.records(), "correlations", self.NAME, lambda r: r.update(threshold=101)), "D58")
+        self.assertNotes(edit(L.records(), "correlations", self.NAME, lambda r: r.update(threshold=0)), "D58")
+        self.assertNotes(edit(L.records(), "correlations", self.NAME, lambda r: r["scores"][0].update(score=0)), "D58")
+        self.assertNotes(edit(L.records(), "correlations", self.NAME, lambda r: r["scores"][0].update(score=101)), "D58")
 
     def test_d58_a_rule_that_is_not_stored_is_a_gap_note(self):
         recs = edit(L.records(), "correlations", self.NAME, lambda r: r["rules"].append("det.nowhere"))
@@ -563,9 +563,11 @@ class Decisions(Base):
         self.assertEqual(states["det.no-fixtures@1"]["state"], "superseded")
         self.assertEqual(states["det.no-fixtures-next@1"]["state"], "draft")
 
-    def test_requests_are_closed_by_a_decision_the_stored_status_must_agree(self):
+    def test_a_request_is_closed_by_its_decisions_a_stored_status_is_a_computed_field(self):
         recs = edit(L.records(), "requests", "DRQ-0002.json", lambda r: r.update(status="closed"))
-        self.assertNotes(recs, "D10")
+        self.assertFires(recs, "D10")
+        recs = edit(L.records(), "requests", "DRQ-0002.json", lambda r: r.update(closed_by="DEC-0005"))
+        self.assertFires(recs, "D10")
 
 
 class States(Base):
@@ -795,7 +797,7 @@ class AnswerChecks(Base):
 
     def test_d35_a_path_a_user_a_clock_time(self):
         folder = self.folder()
-        for text in (folder, self.work, "/srv/x", os.path.expanduser("~") + "/y"):
+        for text in (folder, self.work, "/" + "tmp/x", os.path.expanduser("~") + "/y"):
             doc = self.envelope(notes=[f"read {text}"])
             self.assertTrue(any(p.startswith("D35") for p in lint.check_answer(doc, folder)), text)
         for text in ("at 12:30", "run 2026-03-01T10:20:30Z"):

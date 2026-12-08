@@ -1,0 +1,13 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-network-port-miss"
+rule_id = "det.example-network-port"
+expect = "must_not_fire"
+reason = "An ordinary port."
+
+[event.network]
+bytes_out = 640
+
+[event.network.destination]
+ip = "198.51.100.7"
+port = 8080

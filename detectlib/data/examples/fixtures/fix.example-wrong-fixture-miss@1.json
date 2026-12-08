@@ -1,0 +1,21 @@
+{
+ "content_hash": "b8f9ace6516e608898ace65350f5cf17d706826735374292756e5a7d706fb8dc",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "group": {
+   "action": "group-member-added"
+  },
+  "process": {
+   "name": "other-runner"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-wrong-fixture-miss",
+ "reason": "A different runner.",
+ "replaces": null,
+ "rule_id": "det.example-wrong-fixture",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

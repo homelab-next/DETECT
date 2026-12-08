@@ -1,0 +1,12 @@
+{
+ "content_hash": "237fdc7f5fd92acb4df7f203157eb050d0820d65a8c8499f4938fdef03102dea",
+ "created": "2026-01-20",
+ "defaults": [],
+ "gap_notes": [],
+ "id": "DRQ-0001",
+ "replaces": null,
+ "schema": "detect-request/1",
+ "source_ref": "learn:PRO-0001",
+ "technique": "T1003",
+ "why": "A proposal asks for a rule for this technique: none is stored."
+}

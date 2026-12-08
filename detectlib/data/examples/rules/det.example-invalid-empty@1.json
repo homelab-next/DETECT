@@ -1,0 +1,36 @@
+{
+ "attack": [
+  "T1027"
+ ],
+ "catalogue": null,
+ "content_hash": "cf60386345cca766aba4d520885161a04cd5e5ce233c54abb1d8050e914064da",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-invalid-empty-hit",
+  "fix.example-invalid-empty-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-invalid-empty",
+ "item_sha256": null,
+ "logic": {
+  "children": [],
+  "op": "any"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "low",
+ "summary": "The any node has no children, so the logic is invalid and is never evaluated.",
+ "telemetry": {
+  "event_class": "process",
+  "fields": [
+   "process.name"
+  ],
+  "source": "process creation"
+ },
+ "title": "A rule whose logic has an empty any node",
+ "triage": null,
+ "version": 1
+}

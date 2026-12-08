@@ -1,0 +1,20 @@
+{
+ "content_hash": "182612d45cbe43f8e5c14074cd89ced4edef8270aa33953ef93e92621e9872a8",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "file": {
+   "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "name": "report.example",
+   "path": "/srv/drop-zone/report.example"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-file-drop-hit",
+ "reason": "A marked file in the drop folder.",
+ "replaces": null,
+ "rule_id": "det.example-file-drop",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

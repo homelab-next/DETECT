@@ -1,0 +1,17 @@
+title = "An evasion fixture that does not fire is a gap and never changes coverage"
+
+[[step]]
+run = ["add", "rule", "@@rule-file-drop.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-file-drop-hit.toml", "@@fix-file-drop-miss.toml", "@@fix-file-drop-evasion.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["T1105", "evasion fixture did not fire: root false"]
+
+[expect]
+gaps = ["evasion gap: fix.example-file-drop-evasion@1: evasion fixture did not fire: root false"]

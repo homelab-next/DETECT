@@ -1,0 +1,4 @@
+# invented request raised by a person
+schema = "detect-request/1"
+technique = "T1566"
+why = "A person asks for a rule for this technique."

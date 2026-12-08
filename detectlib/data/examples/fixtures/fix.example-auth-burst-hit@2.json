@@ -1,0 +1,22 @@
+{
+ "content_hash": "8111fce1e3627f531d7442b4f248fcfc775d02cb8ea3faceba856a96db143102",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "authentication": {
+   "failures": 9,
+   "outcome": "failure"
+  },
+  "user": {
+   "name": "someone"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-auth-burst-hit",
+ "reason": "Nine failures for an ordinary account: the second version of this example, after the rule's line moved to eight.",
+ "replaces": null,
+ "rule_id": "det.example-auth-burst",
+ "schema": "detect-fixture/1",
+ "version": 2
+}

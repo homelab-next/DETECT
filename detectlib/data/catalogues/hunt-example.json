@@ -1,0 +1,39 @@
+{
+ "content_sha256": "89b0255008738c303cdae7a717a587abecaa04c9f35bd51e54cfe1549177f166",
+ "items": [
+  {
+   "id": "T1003.001",
+   "kind": "technique",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "3198bbc1a7f956696f44d4e783de21bf672718486cc678f2cd218adf64f79b66",
+   "status": "drafted",
+   "title": "Credential dumping"
+  },
+  {
+   "id": "T1543.003",
+   "kind": "technique",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "c2d2afd08f679dd5c2bfd0fb2807cefa15c72bbeb91b5e07f8a8994f13fa2758",
+   "status": "drafted",
+   "title": "Service creation"
+  },
+  {
+   "id": "T1059.001",
+   "kind": "technique",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "051bb710884955628774b098f55d5e00986b7ccb330e863abda61378cf4f98a0",
+   "status": "drafted",
+   "title": "Script interpreter use"
+  }
+ ],
+ "library": "hunt",
+ "schema": "library-catalogue/1",
+ "version": "0.1.0",
+ "vocab": {}
+}

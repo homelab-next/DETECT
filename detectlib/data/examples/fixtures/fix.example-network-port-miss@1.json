@@ -1,0 +1,22 @@
+{
+ "content_hash": "78e45986c4178d4ba0beea01d95f5b6e86103efaf0a4cd2ebfb8adc37c54fe2f",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "network": {
+   "bytes_out": 640,
+   "destination": {
+    "ip": "198.51.100.7",
+    "port": 8080
+   }
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-network-port-miss",
+ "reason": "An ordinary port.",
+ "replaces": null,
+ "rule_id": "det.example-network-port",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

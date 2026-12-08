@@ -1,0 +1,9 @@
+schema = "detect-fixture/1"
+id = "fix.example-signer-missing-quiet"
+rule_id = "det.example-signer-missing"
+expect = "must_not_fire"
+reason = "tool-beta from the trusted publisher: the field is there now, so the answer is false."
+
+[event.process]
+name = "tool-beta"
+signer = "trusted-publisher"

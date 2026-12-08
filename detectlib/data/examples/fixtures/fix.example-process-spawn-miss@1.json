@@ -1,0 +1,24 @@
+{
+ "content_hash": "aff791dfc3b21d419f1d8fcaf534dce37eb139024280e42b73cbe5633ea02da4",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-gamma",
+   "parent": {
+    "name": "launcher-main"
+   }
+  },
+  "user": {
+   "name": "someone"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-process-spawn-miss",
+ "reason": "A different tool under the same launcher.",
+ "replaces": null,
+ "rule_id": "det.example-process-spawn",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

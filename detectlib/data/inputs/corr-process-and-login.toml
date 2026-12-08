@@ -1,0 +1,15 @@
+# invented correlation definition: it is checked, never evaluated over events
+schema = "detect-correlation/1"
+id = "corr.example-process-and-login"
+rules = ["det.example-process-spawn", "det.example-auth-burst"]
+entity_field = "user.name"
+window_seconds = 1800
+threshold = 60
+
+[[scores]]
+rule_id = "det.example-process-spawn"
+score = 30
+
+[[scores]]
+rule_id = "det.example-auth-burst"
+score = 40

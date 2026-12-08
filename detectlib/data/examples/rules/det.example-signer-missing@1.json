@@ -1,0 +1,51 @@
+{
+ "attack": [
+  "T1036"
+ ],
+ "catalogue": null,
+ "content_hash": "553e3fe45f5c014465e284c38482b43557b442eefbc502881f0d5caaa3a101ef",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-signer-missing-hit",
+  "fix.example-signer-missing-quiet"
+ ],
+ "gap_notes": [],
+ "id": "det.example-signer-missing",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-beta"
+   },
+   {
+    "child": {
+     "field": "process.signer",
+     "op": "equals",
+     "value": "trusted-publisher"
+    },
+    "op": "not"
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "medium",
+ "summary": "tool-beta whose publisher is not the trusted one. The quiet fixture leaves the publisher out, so its result is unknown.",
+ "telemetry": {
+  "event_class": "process",
+  "fields": [
+   "process.name",
+   "process.signer"
+  ],
+  "source": "process creation"
+ },
+ "title": "tool-beta not from the trusted publisher",
+ "triage": null,
+ "version": 1
+}

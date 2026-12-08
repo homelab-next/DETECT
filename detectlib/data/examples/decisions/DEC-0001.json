@@ -1,0 +1,10 @@
+{
+ "by": "Reviewer One",
+ "date": "2026-02-01",
+ "decision": "approve",
+ "id": "DEC-0001",
+ "reason": null,
+ "schema": "detect-decision/1",
+ "target": "det.example-process-spawn@1",
+ "target_sha256": "2917dd43edac44522b1ddb83ea6d27c66d5f9df57a63cb28388f001c3888f56f"
+}

@@ -1,0 +1,11 @@
+schema = "detect-fixture/1"
+id = "fix.example-remote-session-hit"
+rule_id = "det.example-remote-session"
+expect = "must_fire"
+reason = "The odd account opens a remote session."
+
+[event.session]
+type = "remote"
+
+[event.user]
+name = "odd-account"

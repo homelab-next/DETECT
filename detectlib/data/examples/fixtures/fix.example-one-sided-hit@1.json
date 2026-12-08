@@ -1,0 +1,18 @@
+{
+ "content_hash": "13cf73e4cd49075ad54651246fe96e59fc4e20de1d61ff170308e3c583c09019",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "user": {
+   "name": "odd-account"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-one-sided-hit",
+ "reason": "The odd account.",
+ "replaces": null,
+ "rule_id": "det.example-one-sided",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

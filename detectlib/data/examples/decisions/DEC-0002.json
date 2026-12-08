@@ -1,0 +1,10 @@
+{
+ "by": "Reviewer One",
+ "date": "2026-02-02",
+ "decision": "approve",
+ "id": "DEC-0002",
+ "reason": null,
+ "schema": "detect-decision/1",
+ "target": "det.example-auth-burst@2",
+ "target_sha256": "3217b101029860ea5101484c47d633733789eaa507d9df2321a8eee9fa5f18e5"
+}

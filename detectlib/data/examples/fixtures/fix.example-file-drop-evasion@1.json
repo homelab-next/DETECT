@@ -1,0 +1,20 @@
+{
+ "content_hash": "b38981dbfe1dd459c672a16aaa5c746f2357d8233cf999c7060aa8db7a6545e7",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "file": {
+   "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "name": "report.example",
+   "path": "\\srv\\drop-zone\\report.example"
+  }
+ },
+ "expect": "evasion",
+ "gap_notes": [],
+ "id": "fix.example-file-drop-evasion",
+ "reason": "A backslash path would slip past the rule: this gap is known.",
+ "replaces": null,
+ "rule_id": "det.example-file-drop",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

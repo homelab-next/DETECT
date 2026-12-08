@@ -1,0 +1,22 @@
+title = "An any node with no children is invalid: stored, never evaluated, never counted"
+
+[[step]]
+run = ["add", "rule", "@@rule-invalid.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-invalid-empty-hit.toml", "@@fix-invalid-empty-miss.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["rule has invalid logic: empty any node at logic"]
+
+[[step]]
+run = ["get", "det.example-invalid-empty", "--section", "summary"]
+exit = 0
+says = ["invalid (empty any node at logic)"]
+
+[expect]
+gaps = ["rule has invalid logic: empty any node at logic"]

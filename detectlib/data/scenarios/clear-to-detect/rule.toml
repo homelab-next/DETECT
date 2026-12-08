@@ -1,0 +1,25 @@
+schema = "detect-rule/1"
+id = "det.example-remote-session"
+title = "Remote session opened by an unusual account"
+summary = "A remote session opened by the account named odd-account."
+attack = ["T1021"]
+severity = "medium"
+fixtures = ["fix.example-remote-session-hit", "fix.example-remote-session-miss"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "equals"
+field = "session.type"
+value = "remote"
+
+[[logic.children]]
+op = "equals"
+field = "user.name"
+value = "odd-account"
+
+[telemetry]
+source = "authentication"
+event_class = "authentication"
+fields = ["session.type", "user.name"]

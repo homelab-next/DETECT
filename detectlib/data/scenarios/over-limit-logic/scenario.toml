@@ -1,0 +1,19 @@
+title = "A rule with 51 children in one node is stored whole, is over-limit, and is never evaluated or counted"
+
+[[step]]
+run = ["add", "rule", "@@rule-over-limit.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-over-limit-hit.toml", "@@fix-over-limit-miss.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["rule has over-limit logic: more than 50 children in one node"]
+
+[[step]]
+run = ["test", "det.example-over-limit"]
+exit = 0
+says = ["more than 50 children in one node"]

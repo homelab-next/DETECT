@@ -1,0 +1,11 @@
+# invented correlation definition with a rule that is not stored and a window out of range
+schema = "detect-correlation/1"
+id = "corr.example-broken"
+rules = ["det.example-process-spawn", "det.example-no-such-rule"]
+entity_field = "host.name"
+window_seconds = 100000
+threshold = 50
+
+[[scores]]
+rule_id = "det.example-process-spawn"
+score = 30

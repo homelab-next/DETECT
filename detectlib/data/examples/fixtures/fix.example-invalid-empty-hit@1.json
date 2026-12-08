@@ -1,0 +1,18 @@
+{
+ "content_hash": "26dc6e73965e246cc519c18ce2bfd9d05e5e571c990b2764960c7b3da64d5e44",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-alpha"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-invalid-empty-hit",
+ "reason": "Would fire if the rule were valid.",
+ "replaces": null,
+ "rule_id": "det.example-invalid-empty",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

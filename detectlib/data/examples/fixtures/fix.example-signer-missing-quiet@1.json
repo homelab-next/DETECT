@@ -1,0 +1,18 @@
+{
+ "content_hash": "4f7418075a0e1f8ac80a163d7061372e8f02ddb41176684519b76321e3bc31fc",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-beta"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-signer-missing-quiet",
+ "reason": "tool-beta with no publisher recorded: the rule's answer is unknown, not false.",
+ "replaces": null,
+ "rule_id": "det.example-signer-missing",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

@@ -1,0 +1,25 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-signer-missing"
+title = "tool-beta not from the trusted publisher"
+summary = "tool-beta whose publisher is not the trusted one. The quiet fixture leaves the publisher out, so its result is unknown."
+attack = ["T1036"]
+severity = "medium"
+fixtures = ["fix.example-signer-missing-hit", "fix.example-signer-missing-quiet"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "equals"
+field = "process.name"
+value = "tool-beta"
+
+[[logic.children]]
+op = "not"
+child = { op = "equals", field = "process.signer", value = "trusted-publisher" }
+
+[telemetry]
+source = "process creation"
+event_class = "process"
+fields = ["process.name", "process.signer"]

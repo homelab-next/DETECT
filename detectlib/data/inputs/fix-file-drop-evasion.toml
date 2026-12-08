@@ -1,0 +1,11 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-file-drop-evasion"
+rule_id = "det.example-file-drop"
+expect = "evasion"
+reason = "A backslash path would slip past the rule: this gap is known."
+
+[event.file]
+path = "\\srv\\drop-zone\\report.example"
+name = "report.example"
+hash = "0000000000000000000000000000000000000000000000000000000000000000"

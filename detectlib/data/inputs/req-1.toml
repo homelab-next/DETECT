@@ -1,0 +1,5 @@
+# invented request raised from a LEARN proposal
+schema = "detect-request/1"
+technique = "T1003"
+why = "A proposal asks for a rule for this technique: none is stored."
+source_ref = "learn:PRO-0001"

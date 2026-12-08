@@ -1,0 +1,292 @@
+{
+ "attack": [
+  "T1204"
+ ],
+ "catalogue": null,
+ "content_hash": "bb4efb86dd75970be09ef4c0c2bd5a75956f688db03679a8e2ae32613cd76049",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-over-limit-hit",
+  "fix.example-over-limit-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-over-limit",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-00"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-01"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-02"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-03"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-04"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-05"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-06"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-07"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-08"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-09"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-10"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-11"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-12"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-13"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-14"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-15"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-16"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-17"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-18"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-19"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-20"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-21"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-22"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-23"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-24"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-25"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-26"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-27"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-28"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-29"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-30"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-31"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-32"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-33"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-34"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-35"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-36"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-37"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-38"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-39"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-40"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-41"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-42"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-43"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-44"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-45"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-46"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-47"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-48"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-49"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-50"
+   }
+  ],
+  "op": "any"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "low",
+ "summary": "One node holds 51 children, one over the limit of 50: the rule is stored whole and is never evaluated or counted.",
+ "telemetry": {
+  "event_class": "process",
+  "fields": [
+   "process.name"
+  ],
+  "source": "process creation"
+ },
+ "title": "A rule with 51 children in one node",
+ "triage": null,
+ "version": 1
+}

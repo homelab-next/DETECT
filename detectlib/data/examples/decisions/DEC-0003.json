@@ -1,0 +1,10 @@
+{
+ "by": "Reviewer One",
+ "date": "2026-02-03",
+ "decision": "approve",
+ "id": "DEC-0003",
+ "reason": null,
+ "schema": "detect-decision/1",
+ "target": "det.example-network-port@1",
+ "target_sha256": "e5b2ab95223318d8c3a86a001538e0c540215eceefc18cea7015ff01c3345391"
+}

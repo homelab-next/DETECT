@@ -1,0 +1,9 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-dns-source-miss"
+rule_id = "det.example-dns-source"
+expect = "must_not_fire"
+reason = "An unmarked name."
+
+[event.dns.question]
+name = "host.example.org"

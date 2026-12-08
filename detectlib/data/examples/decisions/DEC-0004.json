@@ -1,0 +1,10 @@
+{
+ "by": "Reviewer One",
+ "date": "2026-02-04",
+ "decision": "approve",
+ "id": "DEC-0004",
+ "reason": null,
+ "schema": "detect-decision/1",
+ "target": "det.example-file-drop@1",
+ "target_sha256": "b5e26823f491401d92c0c8abbf3abc698446b0406c03837aaba9bf62d0eccfcc"
+}

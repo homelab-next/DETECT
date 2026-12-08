@@ -1,0 +1,19 @@
+{
+ "content_hash": "d585fefa103c6abfe4e46e5a5cffde7aa101b2320311def5004c7d44cd7f8aaf",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-beta",
+   "signer": "other-publisher"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-signer-missing-hit",
+ "reason": "tool-beta signed by someone else.",
+ "replaces": null,
+ "rule_id": "det.example-signer-missing",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

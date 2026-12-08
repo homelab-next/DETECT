@@ -1,0 +1,24 @@
+title = "A rule whose telemetry source is not collected is awaiting-source: listed apart and never counted"
+
+[[step]]
+run = ["add", "rule", "@@rule-dns-source.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-dns-source-hit.toml", "@@fix-dns-source-miss.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["T1071"]
+
+[[step]]
+run = ["coverage", "--sources", "@@sources-example.json"]
+exit = 0
+says = ["det.example-dns-source@1", "name resolution"]
+
+[[step]]
+run = ["covered", "T1071", "--sources", "@@sources-example.json"]
+exit = 0
+says = ["awaiting-source"]

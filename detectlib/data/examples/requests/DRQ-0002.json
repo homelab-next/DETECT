@@ -1,0 +1,12 @@
+{
+ "content_hash": "622ae9d4d6a725253f16a72d6554430661065ed4b6b08c478526756283f4459b",
+ "created": "2026-01-20",
+ "defaults": [],
+ "gap_notes": [],
+ "id": "DRQ-0002",
+ "replaces": null,
+ "schema": "detect-request/1",
+ "source_ref": "clear:FND-0003",
+ "technique": "T1021",
+ "why": "An exercise found this technique undetected."
+}

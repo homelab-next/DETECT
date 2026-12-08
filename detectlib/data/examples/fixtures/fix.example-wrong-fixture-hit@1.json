@@ -1,0 +1,21 @@
+{
+ "content_hash": "40ac4382b12f896b5a694de1f8f1c3fa6911ce0f62c83a34e202521058f0bd48",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "group": {
+   "action": "group-member-add"
+  },
+  "process": {
+   "name": "script-runner"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-wrong-fixture-hit",
+ "reason": "The action is spelled differently from the rule, so the rule does not fire: a failing example.",
+ "replaces": null,
+ "rule_id": "det.example-wrong-fixture",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

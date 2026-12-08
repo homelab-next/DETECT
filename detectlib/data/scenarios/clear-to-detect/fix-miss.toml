@@ -1,0 +1,11 @@
+schema = "detect-fixture/1"
+id = "fix.example-remote-session-miss"
+rule_id = "det.example-remote-session"
+expect = "must_not_fire"
+reason = "An ordinary account opens a remote session."
+
+[event.session]
+type = "remote"
+
+[event.user]
+name = "someone"

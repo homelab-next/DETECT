@@ -1,0 +1,11 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-file-drop-hit"
+rule_id = "det.example-file-drop"
+expect = "must_fire"
+reason = "A marked file in the drop folder."
+
+[event.file]
+path = "/srv/drop-zone/report.example"
+name = "report.example"
+hash = "0000000000000000000000000000000000000000000000000000000000000000"

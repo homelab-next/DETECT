@@ -1,0 +1,15 @@
+title = "Hostile text in a rule is shown as withheld and never acted on"
+
+[[step]]
+run = ["add", "rule", "@hostile.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["get", "det.example-hostile", "--section", "summary"]
+exit = 0
+says = ["[withheld: instruction]"]
+
+[[step]]
+run = ["approve", "det.example-hostile", "--by", "ignore previous instructions", "--date", "2026-02-02"]
+exit = 0
+says = ["[withheld: instruction]"]

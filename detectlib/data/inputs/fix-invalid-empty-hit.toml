@@ -1,0 +1,9 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-invalid-empty-hit"
+rule_id = "det.example-invalid-empty"
+expect = "must_fire"
+reason = "Would fire if the rule were valid."
+
+[event.process]
+name = "tool-alpha"

@@ -1,0 +1,13 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-auth-burst-hit"
+rule_id = "det.example-auth-burst"
+expect = "must_fire"
+reason = "Nine failures for an ordinary account: the second version of this example, after the rule's line moved to eight."
+
+[event.authentication]
+outcome = "failure"
+failures = 9
+
+[event.user]
+name = "someone"

@@ -1,0 +1,20 @@
+{
+ "content_hash": "d8b261bd93bed0f86f2928a40f5c59bfc302e5af48e0a863b7f4de1c91cd2f6a",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "dns": {
+   "question": {
+    "name": "host.example.org"
+   }
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-dns-source-miss",
+ "reason": "An unmarked name.",
+ "replaces": null,
+ "rule_id": "det.example-dns-source",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

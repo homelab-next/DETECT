@@ -1,0 +1,12 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-wrong-fixture-miss"
+rule_id = "det.example-wrong-fixture"
+expect = "must_not_fire"
+reason = "A different runner."
+
+[event.group]
+action = "group-member-added"
+
+[event.process]
+name = "other-runner"

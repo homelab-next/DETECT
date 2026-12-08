@@ -1,0 +1,31 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-file-drop"
+title = "A file with a marked name written to a drop folder"
+summary = "A file whose name ends in .example written under a folder named drop-zone, with a hash recorded."
+attack = ["T1105"]
+severity = "low"
+fixtures = ["fix.example-file-drop-hit", "fix.example-file-drop-miss", "fix.example-file-drop-evasion"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "contains"
+field = "file.path"
+value = "/drop-zone/"
+
+[[logic.children]]
+op = "endswith"
+field = "file.name"
+value = ".example"
+case = true
+
+[[logic.children]]
+op = "exists"
+field = "file.hash"
+
+[telemetry]
+source = "file activity"
+event_class = "file"
+fields = ["file.path", "file.name", "file.hash"]

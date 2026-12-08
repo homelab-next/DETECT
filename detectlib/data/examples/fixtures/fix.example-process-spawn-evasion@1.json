@@ -1,0 +1,24 @@
+{
+ "content_hash": "3de2917eb299e512e98caad02b6903707edb18ee0f4f85f4876d02cb9be24c7f",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "TOOL-ALPHA",
+   "parent": {
+    "name": "Launcher-Main"
+   }
+  },
+  "user": {
+   "name": "someone"
+  }
+ },
+ "expect": "evasion",
+ "gap_notes": [],
+ "id": "fix.example-process-spawn-evasion",
+ "reason": "The tool name in capitals must still be caught: text is compared without regard to case.",
+ "replaces": null,
+ "rule_id": "det.example-process-spawn",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

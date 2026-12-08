@@ -1,0 +1,9 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-signer-missing-quiet"
+rule_id = "det.example-signer-missing"
+expect = "must_not_fire"
+reason = "tool-beta with no publisher recorded: the rule's answer is unknown, not false."
+
+[event.process]
+name = "tool-beta"

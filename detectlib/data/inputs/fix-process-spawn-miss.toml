@@ -1,0 +1,15 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-process-spawn-miss"
+rule_id = "det.example-process-spawn"
+expect = "must_not_fire"
+reason = "A different tool under the same launcher."
+
+[event.process]
+name = "tool-gamma"
+
+[event.process.parent]
+name = "launcher-main"
+
+[event.user]
+name = "someone"

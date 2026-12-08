@@ -1,0 +1,31 @@
+title = "A CLEAR undetected technique comes in as a request; a rule with passing fixtures covers it; the request is closed"
+
+[[step]]
+run = ["add", "request", "@request.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["covered", "T1021"]
+exit = 0
+says = ["no rule targets technique T1021"]
+
+[[step]]
+run = ["add", "rule", "@rule.toml", "--date", "2026-02-02"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@fix-hit.toml", "@fix-miss.toml", "--date", "2026-02-02"]
+exit = 0
+
+[[step]]
+run = ["covered", "T1021"]
+exit = 0
+says = ["T1021 is covered by: det.example-remote-session@1"]
+
+[[step]]
+run = ["request-close", "DRQ-0001", "--by", "Reviewer One", "--date", "2026-02-03"]
+exit = 0
+says = ["stated: this decision is a claim written in a file, not an authenticated record"]
+
+[expect.states]
+"DRQ-0001" = "approved-stated"

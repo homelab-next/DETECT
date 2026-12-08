@@ -1,0 +1,18 @@
+title = "An example event deeper than 8 levels makes the fixture invalid and the rule uncounted"
+
+[[step]]
+run = ["add", "rule", "@@rule-process-spawn.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-process-spawn-hit.toml", "@@fix-process-spawn-miss.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@deep.toml", "--date", "2026-02-02"]
+exit = 0
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["fixture fix.example-process-spawn-miss@2 is invalid: event deeper than 8 levels"]

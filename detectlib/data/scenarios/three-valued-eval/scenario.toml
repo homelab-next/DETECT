@@ -1,0 +1,29 @@
+title = "A not over a field the example event omits is unknown: the rule does not fire and does not count until the example is made definite"
+
+[[step]]
+run = ["add", "rule", "@@rule-signer-missing.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["add", "fixture", "@@fix-signer-missing-hit.toml", "@@fix-signer-missing-quiet.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["test"]
+exit = 0
+says = ["inconclusive", "a fixture is inconclusive"]
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["a fixture is inconclusive"]
+
+[[step]]
+run = ["add", "fixture", "@quiet-complete.toml", "--date", "2026-02-02"]
+exit = 0
+says = ["fix.example-signer-missing-quiet@2"]
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["T1036"]

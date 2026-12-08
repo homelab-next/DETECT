@@ -1,0 +1,23 @@
+{
+ "content_hash": "ff43f435ae80f49cbdad07324cbbb5769c9c76282f8f0ca426e41181601aa452",
+ "created": "2026-01-15",
+ "defaults": [],
+ "entity_field": "host.name",
+ "gap_notes": [],
+ "id": "corr.example-broken",
+ "replaces": null,
+ "rules": [
+  "det.example-process-spawn",
+  "det.example-no-such-rule"
+ ],
+ "schema": "detect-correlation/1",
+ "scores": [
+  {
+   "rule_id": "det.example-process-spawn",
+   "score": 30
+  }
+ ],
+ "threshold": 50,
+ "version": 1,
+ "window_seconds": 100000
+}

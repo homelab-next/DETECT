@@ -1,0 +1,18 @@
+{
+ "content_hash": "f8c4af2b5c9f31e2fc61473eff5a72e43f93a6e51ea873cc695d917342ae50cb",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-zz"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-over-limit-miss",
+ "reason": "Names none of them.",
+ "replaces": null,
+ "rule_id": "det.example-over-limit",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

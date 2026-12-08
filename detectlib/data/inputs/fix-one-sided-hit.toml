@@ -1,0 +1,9 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-one-sided-hit"
+rule_id = "det.example-one-sided"
+expect = "must_fire"
+reason = "The odd account."
+
+[event.user]
+name = "odd-account"

@@ -1,0 +1,30 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-auth-burst"
+title = "Many failed sign-ins for one account"
+summary = "Five or more failed sign-ins for an account that is not a test account."
+attack = ["T1110"]
+severity = "high"
+fixtures = ["fix.example-auth-burst-hit", "fix.example-auth-burst-miss"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "equals"
+field = "authentication.outcome"
+value = "failure"
+
+[[logic.children]]
+op = "gte"
+field = "authentication.failures"
+value = 5
+
+[[logic.children]]
+op = "not"
+child = { op = "in", field = "user.name", value = ["test-account", "demo-account"] }
+
+[telemetry]
+source = "authentication"
+event_class = "authentication"
+fields = ["authentication.outcome", "authentication.failures", "user.name"]

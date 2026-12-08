@@ -1,0 +1,23 @@
+title = "A record edited by hand after its decision: the decision counts for nothing"
+
+[[step]]
+run = ["add", "rule", "@@rule-process-spawn.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["approve", "det.example-process-spawn@1", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+
+[[step]]
+edit = { file = "rules/det.example-process-spawn@1.json", old = "Unusual tool", new = "Unusual tool, changed" }
+
+[[step]]
+run = ["get", "det.example-process-spawn@1"]
+exit = 3
+says = ["stale: the decision was written against a different version of the record"]
+
+[expect.states]
+"det.example-process-spawn@1" = "draft"
+
+[expect.standing]
+DEC-0001 = "stale"

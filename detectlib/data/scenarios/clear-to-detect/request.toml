@@ -1,0 +1,4 @@
+schema = "detect-request/1"
+technique = "T1021"
+why = "An exercise found this technique undetected."
+source_ref = "clear:FND-0003"

@@ -1,0 +1,57 @@
+{
+ "attack": [
+  "T1071"
+ ],
+ "catalogue": null,
+ "content_hash": "ddb96335fc7046861373c6ccbdf1d16da52daa763d0ef30cb1c194a42614c046",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-network-port-hit",
+  "fix.example-network-port-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-network-port",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "network.destination.port",
+    "op": "in",
+    "value": [
+     4444,
+     5555
+    ]
+   },
+   {
+    "field": "network.destination.ip",
+    "op": "startswith",
+    "value": "198.51.100."
+   },
+   {
+    "field": "network.bytes_out",
+    "op": "lte",
+    "value": 1000
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "medium",
+ "summary": "A small outbound transfer to port 4444 or 5555 at an address in a documentation range.",
+ "telemetry": {
+  "event_class": "network",
+  "fields": [
+   "network.destination.port",
+   "network.destination.ip",
+   "network.bytes_out"
+  ],
+  "source": "network connection"
+ },
+ "title": "Connection to an unusual port from a documentation range",
+ "triage": null,
+ "version": 1
+}

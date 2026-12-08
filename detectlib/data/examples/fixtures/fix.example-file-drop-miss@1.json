@@ -1,0 +1,20 @@
+{
+ "content_hash": "938413f26f3a04055cb13d610ee3dd1b4a3c7f2c9675b9cb601f4a8fc882966f",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "file": {
+   "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "name": "report.example",
+   "path": "/srv/elsewhere/report.example"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-file-drop-miss",
+ "reason": "A marked file elsewhere.",
+ "replaces": null,
+ "rule_id": "det.example-file-drop",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

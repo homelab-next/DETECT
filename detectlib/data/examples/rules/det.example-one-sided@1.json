@@ -1,0 +1,36 @@
+{
+ "attack": [
+  "T1543"
+ ],
+ "catalogue": null,
+ "content_hash": "bc5772bbde26630d7e8ec16aba22d76565716235a6292b82673c8f1675281f88",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-one-sided-hit"
+ ],
+ "gap_notes": [],
+ "id": "det.example-one-sided",
+ "item_sha256": null,
+ "logic": {
+  "field": "user.name",
+  "op": "equals",
+  "value": "odd-account"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "medium",
+ "summary": "A service started by the account named odd-account. Only a firing example exists.",
+ "telemetry": {
+  "event_class": "process",
+  "fields": [
+   "user.name"
+  ],
+  "source": "process creation"
+ },
+ "title": "Service started by an unusual account",
+ "triage": null,
+ "version": 1
+}

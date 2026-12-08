@@ -1,0 +1,60 @@
+{
+ "attack": [
+  "T1110"
+ ],
+ "catalogue": null,
+ "content_hash": "a4a617ce1b236eb284b98857d78440eea601ef53800add9c8ee7cfad37671ff4",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-auth-burst-hit",
+  "fix.example-auth-burst-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-auth-burst",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "authentication.outcome",
+    "op": "equals",
+    "value": "failure"
+   },
+   {
+    "field": "authentication.failures",
+    "op": "gte",
+    "value": 5
+   },
+   {
+    "child": {
+     "field": "user.name",
+     "op": "in",
+     "value": [
+      "test-account",
+      "demo-account"
+     ]
+    },
+    "op": "not"
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "high",
+ "summary": "Five or more failed sign-ins for an account that is not a test account.",
+ "telemetry": {
+  "event_class": "authentication",
+  "fields": [
+   "authentication.outcome",
+   "authentication.failures",
+   "user.name"
+  ],
+  "source": "authentication"
+ },
+ "title": "Many failed sign-ins for one account",
+ "triage": null,
+ "version": 1
+}

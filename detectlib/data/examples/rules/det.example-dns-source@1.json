@@ -1,0 +1,37 @@
+{
+ "attack": [
+  "T1071"
+ ],
+ "catalogue": null,
+ "content_hash": "68cc4c1fd1b5c8bae994fced917ac0b71a88bc588be72dedb91022b98a6f6981",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-dns-source-hit",
+  "fix.example-dns-source-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-dns-source",
+ "item_sha256": null,
+ "logic": {
+  "field": "dns.question.name",
+  "op": "endswith",
+  "value": ".example.test"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "low",
+ "summary": "A lookup of a name that ends in .example.test. Name lookups are not collected here yet.",
+ "telemetry": {
+  "event_class": "dns",
+  "fields": [
+   "dns.question.name"
+  ],
+  "source": "name resolution"
+ },
+ "title": "Name lookup for a marked domain",
+ "triage": null,
+ "version": 1
+}

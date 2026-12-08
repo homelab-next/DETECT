@@ -1,0 +1,55 @@
+{
+ "attack": [
+  "T1105"
+ ],
+ "catalogue": null,
+ "content_hash": "a99a1ef04b8d8493abcc4e0af04cdc6c45f08c79e105e70ae29bbaa40121cd2c",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-file-drop-hit",
+  "fix.example-file-drop-miss",
+  "fix.example-file-drop-evasion"
+ ],
+ "gap_notes": [],
+ "id": "det.example-file-drop",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "file.path",
+    "op": "contains",
+    "value": "/drop-zone/"
+   },
+   {
+    "case": true,
+    "field": "file.name",
+    "op": "endswith",
+    "value": ".example"
+   },
+   {
+    "field": "file.hash",
+    "op": "exists"
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "low",
+ "summary": "A file whose name ends in .example written under a folder named drop-zone, with a hash recorded.",
+ "telemetry": {
+  "event_class": "file",
+  "fields": [
+   "file.path",
+   "file.name",
+   "file.hash"
+  ],
+  "source": "file activity"
+ },
+ "title": "A file with a marked name written to a drop folder",
+ "triage": null,
+ "version": 1
+}

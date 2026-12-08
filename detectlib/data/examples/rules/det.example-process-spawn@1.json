@@ -1,0 +1,71 @@
+{
+ "attack": [
+  "T1059"
+ ],
+ "catalogue": {
+  "content_sha256": "89b0255008738c303cdae7a717a587abecaa04c9f35bd51e54cfe1549177f166",
+  "library": "hunt",
+  "version": "0.1.0"
+ },
+ "content_hash": "af7868334f0c9341f8797bd01b5d4eec9de76e805634c924bf34476111e9dde1",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-process-spawn-hit",
+  "fix.example-process-spawn-miss",
+  "fix.example-process-spawn-evasion"
+ ],
+ "gap_notes": [],
+ "id": "det.example-process-spawn",
+ "item_sha256": "051bb710884955628774b098f55d5e00986b7ccb330e863abda61378cf4f98a0",
+ "logic": {
+  "children": [
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "tool-alpha"
+   },
+   {
+    "field": "process.parent.name",
+    "op": "startswith",
+    "value": "launcher"
+   },
+   {
+    "child": {
+     "field": "user.name",
+     "op": "equals",
+     "value": "svc-batch"
+    },
+    "op": "not"
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": true,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "medium",
+ "summary": "A tool named tool-alpha started by a launcher process, by someone other than the batch account.",
+ "telemetry": {
+  "event_class": "process",
+  "fields": [
+   "process.name",
+   "process.parent.name",
+   "user.name"
+  ],
+  "source": "process creation"
+ },
+ "title": "Unusual tool started by a launcher",
+ "triage": {
+  "benign_lookalikes": "A person starting tool-alpha by hand during an exercise.",
+  "clear_refs": [],
+  "first_checks": "Read the parent process record and the account's recent starts.",
+  "hunt_refs": [
+   "hunt:T1059.001"
+  ],
+  "meaning": "tool-alpha was started by a launcher outside the batch account.",
+  "open_incident_when": "The account has no reason to start tool-alpha."
+ },
+ "version": 1
+}

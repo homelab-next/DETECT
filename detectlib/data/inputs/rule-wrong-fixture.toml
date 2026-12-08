@@ -1,0 +1,26 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-wrong-fixture"
+title = "Account added to a group by a script runner"
+summary = "A group change by a script runner. One example event is wrong: the rule does not fire on it."
+attack = ["T1098"]
+severity = "high"
+fixtures = ["fix.example-wrong-fixture-hit", "fix.example-wrong-fixture-miss"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "equals"
+field = "group.action"
+value = "group-member-added"
+
+[[logic.children]]
+op = "equals"
+field = "process.name"
+value = "script-runner"
+
+[telemetry]
+source = "authentication"
+event_class = "authentication"
+fields = ["group.action", "process.name"]

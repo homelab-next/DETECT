@@ -1,0 +1,27 @@
+{
+ "content_hash": "0ed22aae4b20ff5f13825ad5cba94f8c84146e7f28cd09a784eb5a0edd632420",
+ "created": "2026-01-15",
+ "defaults": [],
+ "entity_field": "user.name",
+ "gap_notes": [],
+ "id": "corr.example-process-and-login",
+ "replaces": null,
+ "rules": [
+  "det.example-process-spawn",
+  "det.example-auth-burst"
+ ],
+ "schema": "detect-correlation/1",
+ "scores": [
+  {
+   "rule_id": "det.example-process-spawn",
+   "score": 30
+  },
+  {
+   "rule_id": "det.example-auth-burst",
+   "score": 40
+  }
+ ],
+ "threshold": 60,
+ "version": 1,
+ "window_seconds": 1800
+}

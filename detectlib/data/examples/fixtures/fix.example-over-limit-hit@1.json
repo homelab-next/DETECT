@@ -1,0 +1,18 @@
+{
+ "content_hash": "3a96167df96dcd7f048a4393be15e81f3bfb0b336c2f12c916926c2c5b92015b",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-00"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-over-limit-hit",
+ "reason": "Names the first of the 51 tools.",
+ "replaces": null,
+ "rule_id": "det.example-over-limit",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

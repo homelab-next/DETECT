@@ -1,0 +1,8 @@
+schema = "detect-fixture/1"
+id = "fix.example-process-spawn-miss"
+rule_id = "det.example-process-spawn"
+expect = "must_not_fire"
+reason = "An event nested nine levels deep."
+
+[event.a.b.c.d.e.f.g.h]
+name = "tool-gamma"

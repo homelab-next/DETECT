@@ -1,0 +1,17 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-invalid-empty"
+title = "A rule whose logic has an empty any node"
+summary = "The any node has no children, so the logic is invalid and is never evaluated."
+attack = ["T1027"]
+severity = "low"
+fixtures = ["fix.example-invalid-empty-hit", "fix.example-invalid-empty-miss"]
+
+[logic]
+op = "any"
+children = []
+
+[telemetry]
+source = "process creation"
+event_class = "process"
+fields = ["process.name"]

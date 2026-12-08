@@ -1,0 +1,18 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-one-sided"
+title = "Service started by an unusual account"
+summary = "A service started by the account named odd-account. Only a firing example exists."
+attack = ["T1543"]
+severity = "medium"
+fixtures = ["fix.example-one-sided-hit"]
+
+[logic]
+op = "equals"
+field = "user.name"
+value = "odd-account"
+
+[telemetry]
+source = "process creation"
+event_class = "process"
+fields = ["user.name"]

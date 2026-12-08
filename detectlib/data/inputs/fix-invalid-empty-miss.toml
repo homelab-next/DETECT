@@ -1,0 +1,9 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-invalid-empty-miss"
+rule_id = "det.example-invalid-empty"
+expect = "must_not_fire"
+reason = "Would not fire."
+
+[event.process]
+name = "tool-delta"

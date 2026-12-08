@@ -1,0 +1,11 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-file-drop-miss"
+rule_id = "det.example-file-drop"
+expect = "must_not_fire"
+reason = "A marked file elsewhere."
+
+[event.file]
+path = "/srv/elsewhere/report.example"
+name = "report.example"
+hash = "0000000000000000000000000000000000000000000000000000000000000000"

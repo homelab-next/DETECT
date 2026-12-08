@@ -1,0 +1,10 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-signer-missing-hit"
+rule_id = "det.example-signer-missing"
+expect = "must_fire"
+reason = "tool-beta signed by someone else."
+
+[event.process]
+name = "tool-beta"
+signer = "other-publisher"

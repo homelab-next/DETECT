@@ -1,0 +1,20 @@
+{
+ "content_hash": "10b72e20402f95b999a70a6a997916a5f24e4723f8736f9c74ed3471bad57486",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "dns": {
+   "question": {
+    "name": "host.example.test"
+   }
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-dns-source-hit",
+ "reason": "A marked name.",
+ "replaces": null,
+ "rule_id": "det.example-dns-source",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

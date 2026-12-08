@@ -1,0 +1,22 @@
+{
+ "content_hash": "72c01bd5c8ba51bdcac6a70b075e9583a52d079a6ba17b16ebfffbef1353c9ce",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "authentication": {
+   "failures": 2,
+   "outcome": "failure"
+  },
+  "user": {
+   "name": "someone"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-auth-burst-miss",
+ "reason": "Two failures are below the line.",
+ "replaces": null,
+ "rule_id": "det.example-auth-burst",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

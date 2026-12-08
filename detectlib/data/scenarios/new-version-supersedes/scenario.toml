@@ -1,0 +1,30 @@
+title = "A changed rule is a new version: the old one is superseded and a decision on it counts for nothing"
+
+[[step]]
+run = ["add", "rule", "@@rule-auth-burst.toml", "--date", "2026-02-01"]
+exit = 0
+
+[[step]]
+run = ["approve", "det.example-auth-burst", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+
+[[step]]
+run = ["add", "rule", "@@rule-auth-burst2.toml", "--date", "2026-02-03"]
+exit = 0
+says = ["det.example-auth-burst@2"]
+
+[[step]]
+run = ["approve", "det.example-auth-burst@1", "--by", "Reviewer One", "--date", "2026-02-04"]
+exit = 1
+
+[[step]]
+run = ["coverage"]
+exit = 0
+says = ["superseded by det.example-auth-burst@2"]
+
+[expect.states]
+"det.example-auth-burst@1" = "superseded"
+"det.example-auth-burst@2" = "draft"
+
+[expect.standing]
+DEC-0001 = "superseded"

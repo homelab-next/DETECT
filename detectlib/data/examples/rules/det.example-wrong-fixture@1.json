@@ -1,0 +1,48 @@
+{
+ "attack": [
+  "T1098"
+ ],
+ "catalogue": null,
+ "content_hash": "d1cda7c56a025d5be592a9ef249763bc45b59df6682edbcbbacbd9d3f65d9734",
+ "created": "2026-01-10",
+ "defaults": [],
+ "fixtures": [
+  "fix.example-wrong-fixture-hit",
+  "fix.example-wrong-fixture-miss"
+ ],
+ "gap_notes": [],
+ "id": "det.example-wrong-fixture",
+ "item_sha256": null,
+ "logic": {
+  "children": [
+   {
+    "field": "group.action",
+    "op": "equals",
+    "value": "group-member-added"
+   },
+   {
+    "field": "process.name",
+    "op": "equals",
+    "value": "script-runner"
+   }
+  ],
+  "op": "all"
+ },
+ "references_checked": false,
+ "replaces": null,
+ "review_date": null,
+ "schema": "detect-rule/1",
+ "severity": "high",
+ "summary": "A group change by a script runner. One example event is wrong: the rule does not fire on it.",
+ "telemetry": {
+  "event_class": "authentication",
+  "fields": [
+   "group.action",
+   "process.name"
+  ],
+  "source": "authentication"
+ },
+ "title": "Account added to a group by a script runner",
+ "triage": null,
+ "version": 1
+}

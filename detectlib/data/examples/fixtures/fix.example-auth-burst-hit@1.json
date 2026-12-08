@@ -1,0 +1,22 @@
+{
+ "content_hash": "77ce3428808e034d660c2c0925edef3e440ec72049d838a552e2b361e0c3877e",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "authentication": {
+   "failures": 7,
+   "outcome": "failure"
+  },
+  "user": {
+   "name": "someone"
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-auth-burst-hit",
+ "reason": "Seven failures for an ordinary account.",
+ "replaces": null,
+ "rule_id": "det.example-auth-burst",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

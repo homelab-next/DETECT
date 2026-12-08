@@ -1,0 +1,31 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-network-port"
+title = "Connection to an unusual port from a documentation range"
+summary = "A small outbound transfer to port 4444 or 5555 at an address in a documentation range."
+attack = ["T1071"]
+severity = "medium"
+fixtures = ["fix.example-network-port-hit", "fix.example-network-port-miss"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "in"
+field = "network.destination.port"
+value = [4444, 5555]
+
+[[logic.children]]
+op = "startswith"
+field = "network.destination.ip"
+value = "198.51.100."
+
+[[logic.children]]
+op = "lte"
+field = "network.bytes_out"
+value = 1000
+
+[telemetry]
+source = "network connection"
+event_class = "network"
+fields = ["network.destination.port", "network.destination.ip", "network.bytes_out"]

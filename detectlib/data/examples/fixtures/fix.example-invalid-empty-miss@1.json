@@ -1,0 +1,18 @@
+{
+ "content_hash": "edf2d616a2d55c957560f44e7d7e53107518a8b0f75c0108b968ecaee37a96b4",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "process": {
+   "name": "tool-delta"
+  }
+ },
+ "expect": "must_not_fire",
+ "gap_notes": [],
+ "id": "fix.example-invalid-empty-miss",
+ "reason": "Would not fire.",
+ "replaces": null,
+ "rule_id": "det.example-invalid-empty",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

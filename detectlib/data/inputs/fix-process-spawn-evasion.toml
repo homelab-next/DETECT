@@ -1,0 +1,15 @@
+# invented example event
+schema = "detect-fixture/1"
+id = "fix.example-process-spawn-evasion"
+rule_id = "det.example-process-spawn"
+expect = "evasion"
+reason = "The tool name in capitals must still be caught: text is compared without regard to case."
+
+[event.process]
+name = "TOOL-ALPHA"
+
+[event.process.parent]
+name = "Launcher-Main"
+
+[event.user]
+name = "someone"

@@ -1,0 +1,38 @@
+# invented example rule: no real indicator, product or command line
+schema = "detect-rule/1"
+id = "det.example-process-spawn"
+title = "Unusual tool started by a launcher"
+summary = "A tool named tool-alpha started by a launcher process, by someone other than the batch account."
+attack = ["T1059"]
+severity = "medium"
+fixtures = ["fix.example-process-spawn-hit", "fix.example-process-spawn-miss", "fix.example-process-spawn-evasion"]
+
+[logic]
+op = "all"
+
+[[logic.children]]
+op = "equals"
+field = "process.name"
+value = "tool-alpha"
+
+[[logic.children]]
+op = "startswith"
+field = "process.parent.name"
+value = "launcher"
+
+[[logic.children]]
+op = "not"
+child = { op = "equals", field = "user.name", value = "svc-batch" }
+
+[telemetry]
+source = "process creation"
+event_class = "process"
+fields = ["process.name", "process.parent.name", "user.name"]
+
+[triage]
+meaning = "tool-alpha was started by a launcher outside the batch account."
+benign_lookalikes = "A person starting tool-alpha by hand during an exercise."
+first_checks = "Read the parent process record and the account's recent starts."
+open_incident_when = "The account has no reason to start tool-alpha."
+hunt_refs = ["hunt:T1059.001"]
+clear_refs = []

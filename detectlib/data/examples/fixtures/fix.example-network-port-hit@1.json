@@ -1,0 +1,22 @@
+{
+ "content_hash": "5ccf0297b3d45c4c22cffd0411adf8530a1c15f00746cba028face03ffde85c2",
+ "created": "2026-01-12",
+ "defaults": [],
+ "event": {
+  "network": {
+   "bytes_out": 640,
+   "destination": {
+    "ip": "198.51.100.7",
+    "port": 4444
+   }
+  }
+ },
+ "expect": "must_fire",
+ "gap_notes": [],
+ "id": "fix.example-network-port-hit",
+ "reason": "Port 4444 at a documentation address with a small transfer.",
+ "replaces": null,
+ "rule_id": "det.example-network-port",
+ "schema": "detect-fixture/1",
+ "version": 1
+}

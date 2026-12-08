@@ -57,11 +57,21 @@ def decision(number, rec, decision="approve", date="2026-02-01", **over):
     return body
 
 
-def pair(root, slug, expect_logic=EQ, version=1, fire=True, quiet=True, **over):
-    """A rule `det.<slug>` with a must_fire and a must_not_fire fixture, written. Returns the rule record."""
+def approve(root, rule, date="2026-02-01"):
+    """A stated approval of the stored rule version (the next free DEC number); a rule counts only with one (ruling K3)."""
+    folder = Path(root) / "decisions"
+    number = len(list(folder.glob("DEC-*.json"))) + 1 if folder.is_dir() else 1
+    return put(root, decision(number, rule, date=date))
+
+
+def pair(root, slug, expect_logic=EQ, version=1, fire=True, quiet=True, approved=True, **over):
+    """A rule `det.<slug>` with a must_fire and a must_not_fire fixture, written, and (unless `approved` is false) approved.
+    Returns the rule record."""
     rid = f"det.{slug}"
     rule = make("rule", rid, version, logic=expect_logic, **over)
     put(root, rule)
+    if approved:
+        approve(root, rule)
     if fire:
         put(root, make("fixture", f"fix.{slug}-hit", 1, rule_id=rid, expect="must_fire", event={"process": {"name": "tool-alpha"}}))
     if quiet:

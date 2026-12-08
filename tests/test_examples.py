@@ -21,13 +21,14 @@ class Examples(unittest.TestCase):
         self.assertGreaterEqual(len({r["id"].split("@")[0] for r in doc["data"]["items"]}), 8)
         code, doc, _ = inproc(["coverage", "--sources", make_examples.INPUTS / "sources-example.json", "--as-of", "2026-06-01"])
         data = doc["data"]
-        self.assertEqual([r["technique"] for r in data["counted"]], ["T1059", "T1071", "T1105", "T1110"])
+        self.assertEqual([r["technique"] for r in data["counted"]], ["T1059", "T1105", "T1110"])
         reasons = {r["rule_id"]: r["reason"] for r in data["uncounted"]}
         self.assertEqual(reasons["det.example-invalid-empty@1"], "rule has invalid logic: empty any node at logic")
         self.assertEqual(reasons["det.example-over-limit@1"], "rule has over-limit logic: more than 50 children in one node")
         self.assertEqual(reasons["det.example-signer-missing@1"], "a fixture is inconclusive")
         self.assertEqual(reasons["det.example-wrong-fixture@1"], "must_fire fixture fix.example-wrong-fixture-hit@1 did not fire")
         self.assertEqual(reasons["det.example-one-sided@1"], "no must_not_fire fixture")
+        self.assertEqual(reasons["det.example-network-port@1"], "not approved")         # it passes; nobody has approved it
         self.assertEqual(reasons["det.example-auth-burst@1"], "superseded by det.example-auth-burst@2")
         self.assertEqual([g["fixture_id"] for g in data["evasion_gaps"]], ["fix.example-file-drop-evasion@1"])
         self.assertEqual([a["rule_id"] for a in data["awaiting_source"]], ["det.example-dns-source@1"])

@@ -42,6 +42,24 @@ def records(root, kind):
     return [json.loads(p.read_text()) for p in sorted(folder.iterdir())] if folder.is_dir() else []
 
 
+def approved_keys(root):
+    """The rule keys whose winning stored decision (a bound one: its target_sha256 is the hash of the rule as stored; the later
+    date, then the higher number) is an approval: read from the stored files alone (ruling K3)."""
+    import hashlib
+    best = {}
+    for d in records(root, "decisions"):
+        target = next((r for r in records(root, "rules") if f"{r['id']}@{r['version']}" == d["target"]), None)
+        if target is None or d["decision"] not in ("approve", "reject"):
+            continue
+        body = json.dumps(target, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        if d["target_sha256"] != hashlib.sha256(body).hexdigest():
+            continue
+        mark = (d["date"], int(d["id"][4:]))
+        if d["target"] not in best or mark > best[d["target"]][0]:
+            best[d["target"]] = (mark, d["decision"])
+    return {k for k, (_, word) in best.items() if word == "approve"}
+
+
 def expected_counted(root, sources):
     """The rules that must count, from the stored files alone: the rule's own validator and evaluator, nothing of the library's
     coverage code."""
@@ -54,9 +72,10 @@ def expected_counted(root, sources):
     for f in fixtures:
         ftop[f["id"]] = max(ftop.get(f["id"], 0), f["version"])
     live_fx = [f for f in fixtures if f["version"] == ftop[f["id"]]]
+    approved = approved_keys(root)
     out = set()
     for r in rules:
-        if r["version"] != top[r["id"]] or r["logic"] is None:
+        if r["version"] != top[r["id"]] or r["logic"] is None or f"{r['id']}@{r['version']}" not in approved:
             continue
         if logic.check(r["logic"])[0] != "valid":
             continue
@@ -124,6 +143,10 @@ def drive(seed, root):
         if code == 2:
             assert document["error"]["code"] == "bad-input", document
     run.go(["test", "--data", data])
+    _, listed = run.go(["list", "--data", data, "--kind", "rule"])
+    for row in listed["data"]["items"]:
+        if row["state"] == "draft" and rng.random() < 0.7:       # approval is needed to count: most live rules are approved
+            run.go(["approve", row["id"], "--by", "Q. Approver", "--date", "2026-04-02", "--data", data], ok=(0, 1, 3))
     code, doc = run.go(["coverage", "--data", data, "--as-of", "2026-05-01"])
     counted = {r for row in doc["data"]["counted"] for r in row["rules"]}
     assert counted == expected_counted(data, None), f"seed {seed}: counted {sorted(counted)} is not what the stored files say"

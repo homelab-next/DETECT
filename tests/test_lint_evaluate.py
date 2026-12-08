@@ -418,7 +418,7 @@ class EventLimits(unittest.TestCase):
         self.assertEqual(lint.validate_event(deep(8)), ("valid", ""))
         got = lint.validate_event(deep(9))
         self.assertEqual(got[0], "invalid")
-        self.assertIn("depth over 8", got[1])
+        self.assertIn("deeper than 8 levels", got[1])
         self.assertEqual(lint.validate_event(deep(5000))[0], "invalid")   # no recursion to the bottom
 
     def test_keys(self):

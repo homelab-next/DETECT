@@ -27,7 +27,6 @@ def steps():
     who = ["--by", "Reviewer One"]
     out += [["approve", "det.example-process-spawn@1", *who, "--date", "2026-02-01"],
             ["approve", "det.example-auth-burst", *who, "--date", "2026-02-02"],
-            ["approve", "det.example-network-port@1", *who, "--date", "2026-02-03"],
             ["approve", "det.example-file-drop@1", *who, "--date", "2026-02-04"],
             ["reject", "det.example-wrong-fixture@1", *who, "--date", "2026-02-05", "--reason",
              "The example event for the rule is wrong: fix it first."],

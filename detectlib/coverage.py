@@ -113,7 +113,7 @@ def covered(lib, technique, sources, notes):
                 reasons.append({"rule_id": rule.key, "reason": "rule does not count"})
     name = text.shown(line, 100)[0] or "(empty)"
     if rules:
-        said = f"{name} is covered by: {', '.join(rules)}"
+        said = f"{name} is covered by: {', '.join(rules)} (approval is a claim written in a file, not an authenticated record)"
     elif reasons:
         said = f"{name} is not covered: " + "; ".join(f"{r['rule_id']}: {r['reason']}" for r in reasons[:ROWS_CAP])
     else:

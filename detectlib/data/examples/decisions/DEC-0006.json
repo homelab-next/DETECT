@@ -1,10 +1,10 @@
 {
  "by": "Reviewer One",
- "date": "2026-02-06",
+ "date": "2026-02-10",
  "decision": "approve",
  "id": "DEC-0006",
  "reason": null,
  "schema": "detect-decision/1",
- "target": "corr.example-process-and-login@1",
- "target_sha256": "f28adc7793bb482f19e8a5a925af2f7303c7bd1f17cb1da0ba81f34c25b6ffce"
+ "target": "DRQ-0001",
+ "target_sha256": "58cca19f651d011c433faf4d2cac8371593610e6a34494fbe7aa185aedd748e5"
 }

@@ -20,7 +20,17 @@ exit = 0
 [[step]]
 run = ["covered", "T1021"]
 exit = 0
-says = ["T1021 is covered by: det.example-remote-session@1"]
+says = ["T1021 is not covered", "not approved"]
+
+[[step]]
+run = ["approve", "det.example-remote-session", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+says = ["stated: this decision is a claim written in a file, not an authenticated record"]
+
+[[step]]
+run = ["covered", "T1021"]
+exit = 0
+says = ["T1021 is covered by: det.example-remote-session@1", "a claim written in a file"]
 
 [[step]]
 run = ["request-close", "DRQ-0001", "--by", "Reviewer One", "--date", "2026-02-03"]

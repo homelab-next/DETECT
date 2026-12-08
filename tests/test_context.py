@@ -72,18 +72,19 @@ class Overlay(unittest.TestCase):
         (ctx / "goals" / "sources.toml").write_text('sources = []\n')
         code, doc, _ = inproc(["coverage", "--context", ctx])
         self.assertEqual(doc["data"]["sources"], [])
-        self.assertEqual(len(doc["data"]["counted"]), 4)
+        self.assertEqual(len(doc["data"]["counted"]), 3)
 
     def test_private_records_are_merged_as_private_and_never_written_over(self):
         data, ctx = tmp(self), tmp(self)
         pair(data, "pub")
         pair(ctx / "detect", "priv", attack=["T7000"])
         code, doc, _ = inproc(["coverage", "--data", data, "--context", ctx])
-        self.assertEqual([r["technique"] for r in doc["data"]["counted"]], ["T1000", "T7000"])
+        self.assertEqual([r["technique"] for r in doc["data"]["counted"]], ["T1000"])
+        self.assertIn({"rule_id": "det.priv@1", "reason": "not approved"}, doc["data"]["uncounted"])   # nothing in the overlay is approved here
         self.assertTrue(doc["private"])
         code, doc, _ = inproc(["approve", "det.priv", "--by", "R", "--date", "2026-02-01", "--data", data, "--context", ctx])
         self.assertEqual((code, doc["error"]["code"]), (1, "rejected"))
-        self.assertFalse((data / "decisions").exists())
+        self.assertEqual(len(list((data / "decisions").iterdir())), 1)        # only the public rule's approval
 
     def test_a_private_fixture_can_fail_a_public_rule_and_never_supply_a_missing_kind(self):
         data, ctx = tmp(self), tmp(self)
@@ -98,7 +99,7 @@ class Overlay(unittest.TestCase):
         put(ctx / "detect", make("fixture", "fix.private-bad", 1, rule_id="det.pub", expect="must_fire", event={"x": 1}))
         code, doc, _ = inproc(["coverage", "--data", data2, "--context", ctx])
         self.assertEqual(doc["data"]["counted"], [])
-        self.assertEqual(doc["data"]["uncounted"][0]["reason"], "must_fire fixture fix.private-bad@1 did not fire")
+        self.assertEqual(doc["data"]["uncounted"][0]["reason"], "a fixture is inconclusive")
 
     def test_a_private_key_the_public_folder_holds_too_leaves_both_out_with_a_note(self):
         data, ctx = tmp(self), tmp(self)

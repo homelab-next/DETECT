@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from .records import EQ, make, pair, put
+from .records import EQ, approve, make, pair, put
 from .support import inproc, tmp, write
 
 
@@ -47,13 +47,16 @@ class Counts(unittest.TestCase):
         pair(root, "nologic", expect_logic=None)
         pair(root, "bad", expect_logic={"op": "all", "children": []})
         pair(root, "big", expect_logic={"op": "any", "children": [EQ] * 51})
+        pair(root, "draft", approved=False)
         found = reasons(root)
+        self.assertEqual(found["det.draft@1"], "not approved")
+        del found["det.draft@1"]
         self.assertEqual(found["det.nolf@1"], "rule names no fixtures")
         self.assertEqual(found["det.nomust@1"], "no must_fire fixture")
         self.assertEqual(found["det.nonot@1"], "no must_not_fire fixture")
         self.assertEqual(found["det.nofire@1"], "must_fire fixture fix.nofire-hit@1 did not fire")
         self.assertEqual(found["det.fired@1"], "must_not_fire fixture fix.fired-miss@1 fired")
-        self.assertEqual(found["det.unk@1"], "must_fire fixture fix.unk-hit@1 did not fire")
+        self.assertEqual(found["det.unk@1"], "a fixture is inconclusive")
         self.assertEqual(found["det.nologic@1"], "rule has no logic")
         self.assertEqual(found["det.bad@1"], "rule has invalid logic: empty all node at logic")
         self.assertEqual(found["det.big@1"], "rule has over-limit logic: more than 50 children in one node")
@@ -92,23 +95,28 @@ class Counts(unittest.TestCase):
     def test_a_superseded_rule_is_uncounted_and_so_is_a_superseded_fixture_ignored(self):
         root = tmp(self)
         pair(root, "a")
-        put(root, make("rule", "det.a", 2, logic=EQ))
+        newer = make("rule", "det.a", 2, logic=EQ)
+        put(root, newer)
         found = reasons(root)
         self.assertEqual(found["det.a@1"], "superseded by det.a@2")
-        self.assertEqual(found["det.a@1"] and cov(root)[0]["counted"][0]["rules"], ["det.a@2"])
+        self.assertEqual(found["det.a@2"], "not approved")             # a new version starts as a draft: the old approval is stale
+        approve(root, newer, "2026-02-02")
+        self.assertEqual(cov(root)[0]["counted"][0]["rules"], ["det.a@2"])
         # a fixture's old version is not run
         put(root, make("fixture", "fix.a-hit", 2, rule_id="det.a", expect="must_fire", event={"process": {"name": "no"}}))
         self.assertEqual(reasons(root)["det.a@2"], "must_fire fixture fix.a-hit@2 did not fire")
 
-    def test_decisions_do_not_change_what_counts(self):
+    def test_a_decision_never_makes_a_failing_rule_count_and_approval_is_needed_to_count(self):
         from .records import decision
         root = tmp(self)
         rule = pair(root, "a", expect_logic={"op": "equals", "field": "process.name", "value": "zz"})
-        put(root, decision(1, rule))
-        self.assertIn("det.a@1", reasons(root))
-        put(root, decision(2, rule, "reject", "2026-03-01"))
+        self.assertIn("det.a@1", reasons(root))                       # approved, but its fixture does not fire
+        put(root, decision(9, rule, "reject", "2026-03-01"))
         pair(root, "b")
-        self.assertEqual(cov(root)[0]["counted"][0]["rules"], ["det.b@1"])
+        pair(root, "c", approved=False)
+        data = cov(root)[0]
+        self.assertEqual(data["counted"][0]["rules"], ["det.b@1"])
+        self.assertEqual(reasons(root)["det.c@1"], "not approved")
 
     def test_evasion_gaps_are_listed_and_never_change_coverage(self):
         root = tmp(self)

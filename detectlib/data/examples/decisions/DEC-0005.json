@@ -1,10 +1,10 @@
 {
  "by": "Reviewer One",
- "date": "2026-02-05",
- "decision": "reject",
+ "date": "2026-02-06",
+ "decision": "approve",
  "id": "DEC-0005",
- "reason": "The example event for the rule is wrong: fix it first.",
+ "reason": null,
  "schema": "detect-decision/1",
- "target": "det.example-wrong-fixture@1",
- "target_sha256": "5e27ebced95decacc6555c6bdeba904d91716a41cab69ca777d4d420efa3049d"
+ "target": "corr.example-process-and-login@1",
+ "target_sha256": "f28adc7793bb482f19e8a5a925af2f7303c7bd1f17cb1da0ba81f34c25b6ffce"
 }

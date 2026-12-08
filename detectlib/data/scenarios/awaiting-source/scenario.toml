@@ -9,6 +9,11 @@ run = ["add", "fixture", "@@fix-dns-source-hit.toml", "@@fix-dns-source-miss.tom
 exit = 0
 
 [[step]]
+run = ["approve", "det.example-dns-source", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+says = ["stated: this decision is a claim written in a file, not an authenticated record"]
+
+[[step]]
 run = ["coverage"]
 exit = 0
 says = ["T1071"]

@@ -9,6 +9,11 @@ run = ["add", "fixture", "@@fix-file-drop-hit.toml", "@@fix-file-drop-miss.toml"
 exit = 0
 
 [[step]]
+run = ["approve", "det.example-file-drop", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+says = ["stated: this decision is a claim written in a file, not an authenticated record"]
+
+[[step]]
 run = ["coverage"]
 exit = 0
 says = ["T1105", "evasion fixture did not fire: root false"]

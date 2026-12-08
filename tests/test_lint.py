@@ -394,12 +394,15 @@ class Fixtures(Base):
         recs = edit(L.records(), "rules", "det.archive-in-temp@1.json", lambda r: r.update(fixtures=["fix.archive-fire"]))
         self.assertNotes(recs, "D33")
 
-    def test_a_fixture_is_found_by_its_file_name_too(self):
+    def test_a_fixture_is_named_by_id_or_file_name_but_linked_by_its_rule_id(self):
         recs = edit(L.records(), "rules", "det.archive-in-temp@1.json",
                     lambda r: r.update(fixtures=["fixtures/fix.archive-fire.json", "fix.archive-quiet.json"]))
         folder = self.folder(recs)
+        problems, notes = lint.check_folder(folder)
+        self.assertFalse([n for n in notes if "archive-in-temp" in n and "which is not stored" in n])
         got = lint.derive_fixture_results(folder)["det.archive-in-temp@1"]
-        self.assertEqual(got, {"fix.archive-fire": "met", "fix.archive-quiet": "met"})
+        # K8: the third fixture is not named by the rule but says it belongs to it: it is run (and a note says it is unlisted)
+        self.assertEqual(got, {"fix.archive-fire": "met", "fix.archive-quiet": "met", "fix.archive-renamed": "not-met"})
 
     def test_d70_an_event_over_a_limit_makes_the_fixture_invalid(self):
         deep = {"a": {"b": {"c": {"d": {"e": {"f": {"g": {"h": {"i": 1}}}}}}}}}
@@ -411,7 +414,7 @@ class Fixtures(Base):
         self.assertEqual(lint.derive_fixture_results(folder)["det.archive-in-temp@1"]["fix.archive-fire"], "invalid")
         cov = lint.derive_coverage(folder)
         self.assertIn({"rule_id": "det.archive-in-temp@1",
-                       "reason": "fixture fix.archive-fire is invalid: event depth over 8"}, cov["uncounted"])
+                       "reason": "fixture fix.archive-fire is invalid: event deeper than 8 levels"}, cov["uncounted"])
 
     def test_d60_a_value_shaped_like_a_flag_or_a_command_line_is_noted(self):
         def change(r):
@@ -634,13 +637,13 @@ class Coverage(Base):
         self.assertEqual(cov["generated"], "2026-12-08")
         self.assertEqual(cov["counted"], [
             {"technique": "T1074", "rules": ["det.archive-in-temp@1"]},
-            {"technique": "T1078", "rules": ["det.rare-service-start@1"]},
-            {"technique": "T1110", "rules": ["det.many-failed-logins@2"]},
-            {"technique": "T1543", "rules": ["det.rare-service-start@1"]}])
+            {"technique": "T1110", "rules": ["det.many-failed-logins@2"]}])
         self.assertEqual(self.reasons(cov), {
+            "det.many-failed-logins@1": "superseded by det.many-failed-logins@2",
+            "det.rare-service-start@1": "not approved",
             "det.failing-rule@1": "must_fire fixture fix.failing-fire did not fire",
             "det.inconclusive@1": "a fixture is inconclusive",
-            "det.invalid-empty-any@1": "rule has invalid logic: empty node: any has no children",
+            "det.invalid-empty-any@1": "rule has invalid logic: empty any node at logic",
             "det.no-fixtures@1": "rule names no fixtures",
             "det.no-quiet-fixture@1": "no must_not_fire fixture",
             "det.over-depth@1": "rule has over-limit logic: depth over 10"})
@@ -649,10 +652,10 @@ class Coverage(Base):
                          [("det.archive-in-temp@1", "fix.archive-renamed")])
         self.assertEqual(cov["notes"], [])
 
-    def test_a_superseded_rule_does_not_count_and_is_not_listed(self):
+    def test_a_superseded_rule_does_not_count_and_is_listed_uncounted_with_what_replaces_it(self):
         cov = self.cov()
-        listed = {r for row in cov["counted"] for r in row["rules"]} | set(self.reasons(cov))
-        self.assertNotIn("det.many-failed-logins@1", listed)
+        self.assertNotIn("det.many-failed-logins@1", {r for row in cov["counted"] for r in row["rules"]})
+        self.assertEqual(self.reasons(cov)["det.many-failed-logins@1"], "superseded by det.many-failed-logins@2")
 
     def test_awaiting_source_is_apart_and_never_counted_or_uncounted(self):
         cov = self.cov()
@@ -663,7 +666,7 @@ class Coverage(Base):
         cov = self.cov(sources=False)
         self.assertEqual(cov["awaiting_source"], [])
         self.assertTrue(any("not checked" in n for n in cov["notes"]))
-        self.assertIn("T1071", {row["technique"] for row in cov["counted"]})
+        self.assertIn("T1071", {row["technique"] for row in cov["counted"]})      # the approved rule without a source list
         self.assertEqual(cov["sources"], [])
 
     def test_a_sources_file_that_cannot_be_read_counts_as_not_supplied(self):
@@ -678,7 +681,7 @@ class Coverage(Base):
         self.assertTrue({a["rule_id"] for a in cov["awaiting_source"]} >= {"det.awaiting@1", "det.rare-service-start@1"})
 
     def test_reason_no_must_fire(self):
-        recs = edit(L.records(), "rules", "det.archive-in-temp@1.json", lambda r: r.update(fixtures=["fix.archive-quiet"]))
+        recs = edit(L.records(), "fixtures", "fix.archive-fire.json", lambda r: r.update(expect="must_not_fire"))
         self.assertEqual(self.reasons(self.cov(recs))["det.archive-in-temp@1"], "no must_fire fixture")
 
     def test_reason_must_not_fire_fired(self):
@@ -718,11 +721,17 @@ class Coverage(Base):
         techniques = {row["technique"] for row in self.cov()["counted"]}
         self.assertFalse(techniques & {"TA0006", "TA0009", "TA0003"})
 
-    def test_a_rejected_stated_rule_that_passes_still_counts_by_the_decisions(self):
+    def test_approval_is_needed_to_count_a_draft_or_rejected_rule_that_passes_is_not_approved(self):
+        cov = self.cov()
+        self.assertEqual(self.reasons(cov)["det.rare-service-start@1"], "not approved")        # a draft that passes
+        self.assertNotIn("T1543", {row["technique"] for row in cov["counted"]})
         recs = L.records()
         r = recs["rules"]["det.rare-service-start@1.json"]
-        recs["decisions"]["DEC-0006.json"] = L.decision(6, "rule", r, "reject", reason="Not now.")
-        self.assertIn("T1543", {row["technique"] for row in self.cov(recs)["counted"]})
+        recs["decisions"]["DEC-0007.json"] = L.decision(7, "rule", r, "reject", reason="Not now.")
+        cov = self.cov(recs)
+        self.assertEqual(self.reasons(cov)["det.rare-service-start@1"], "not approved")        # rejected-stated
+        recs["decisions"]["DEC-0008.json"] = L.decision(8, "rule", r, "approve", date="2026-04-01")
+        self.assertIn("T1543", {row["technique"] for row in self.cov(recs)["counted"]})        # the later approval wins
 
 
 class AnswerChecks(Base):

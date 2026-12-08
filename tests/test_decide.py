@@ -16,7 +16,7 @@ def decide(data, *argv):
 class Decide(unittest.TestCase):
     def setUp(self):
         self.data = tmp(self)
-        self.rule = pair(self.data, "a")
+        self.rule = pair(self.data, "a", approved=False)
 
     def state(self, key="det.a@1"):
         code, doc, _ = inproc(["get", key, "--data", self.data])
@@ -101,7 +101,7 @@ class Decide(unittest.TestCase):
 
     def test_without_data_it_is_a_dry_run(self):
         code, doc, _ = inproc(["approve", "det.example-one-sided", "--by", "R", "--date", "2026-02-01"])
-        self.assertEqual((code, doc["data"]["written"], doc["data"]["id"]), (0, False, "DEC-0008"))
+        self.assertEqual((code, doc["data"]["written"], doc["data"]["id"]), (0, False, "DEC-0007"))
 
     def test_request_close_closes_a_request_and_only_a_request(self):
         put(self.data, make("request", "DRQ-0001"))

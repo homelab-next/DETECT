@@ -9,6 +9,11 @@ run = ["add", "fixture", "@@fix-signer-missing-hit.toml", "@@fix-signer-missing-
 exit = 0
 
 [[step]]
+run = ["approve", "det.example-signer-missing", "--by", "Reviewer One", "--date", "2026-02-02"]
+exit = 0
+says = ["stated: this decision is a claim written in a file, not an authenticated record"]
+
+[[step]]
 run = ["test"]
 exit = 0
 says = ["inconclusive", "a fixture is inconclusive"]

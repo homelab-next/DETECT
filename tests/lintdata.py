@@ -223,6 +223,7 @@ def records():
         decision(3, "rule", r2, "reject", date="2026-03-03", reason="Wait for a second look."),
         decision(4, "rule", r2, "approve", date="2026-03-04"),
         decision(5, "request", req1, "approve", date="2026-03-10"),
+        decision(6, "rule", r9, "approve", date="2026-03-11"),
     ]
     return {"rules": {f"{r['id']}@{r['version']}.json": r for r in rules},
             "fixtures": {f"{r['id']}.json": r for r in fx},

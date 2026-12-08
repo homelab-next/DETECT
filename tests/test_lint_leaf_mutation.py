@@ -147,9 +147,10 @@ class LeafMutation(unittest.TestCase):
                             unguarded[sub + "." + str(path[0])] += 1
                 with open(target, "w", encoding="utf-8") as fh:
                     json.dump(rec, fh, sort_keys=True)
-        # free texts and tags that no other record repeats cannot be told from the original once the hash is repaired
+        # free texts and tags that no other record repeats cannot be told from the original once the hash is repaired; a name in
+        # a rule's `fixtures` that another version of the rule repeats is informational (ruling K8: the fixture's rule_id links)
         allowed_keys = {"correlations.scores", "correlations.threshold", "correlations.window_seconds", "fixtures.event",
-                        "fixtures.reason", "requests.source_ref", "requests.why", "rules.attack", "rules.catalogue",
+                        "fixtures.reason", "rules.fixtures", "requests.source_ref", "requests.why", "rules.attack", "rules.catalogue",
                         "rules.logic", "rules.references_checked", "rules.summary", "rules.telemetry", "rules.title",
                         "rules.triage"}
         self.assertEqual(sorted(set(unguarded) - allowed_keys), [])

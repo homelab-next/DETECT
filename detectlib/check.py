@@ -2,12 +2,11 @@
 
 A rule's fixtures are the live fixtures whose `rule_id` is the rule's ID. Each is run through the reference evaluator
 (`detectlib.evaluate`): `met` when the result is the definite one its `expect` wants (`must_fire` needs root true,
-`must_not_fire` needs root false, `evasion` is met when the rule fires), `not-met` when it is another definite result (or, for
-`must_fire` and `evasion`, unknown), `inconclusive` when a `must_not_fire` fixture's root is unknown, `invalid` when its event
-is over a limit or absent. A rule whose logic is not valid is never evaluated: every fixture is `inconclusive` with the reason.
+`must_not_fire` needs root false, `evasion` is met when the rule fires), `not-met` when it is the other definite result,
+`inconclusive` when the root is unknown (whatever the expectation: ruling K9), `invalid` when its event is over a limit or absent. A rule whose logic is not valid is never evaluated: every fixture is `inconclusive` with the reason.
 
-A rule COUNTS only when it is live, its logic is valid, it has a `must_fire` and a `must_not_fire` fixture and every one of its
-`must_fire` and `must_not_fire` fixtures is met. Otherwise it has ONE exact reason (`uncounted`), the first of the list in
+A rule COUNTS only when it is live, its logic is valid, it has a `must_fire` and a `must_not_fire` fixture, every one of its
+`must_fire` and `must_not_fire` fixtures is met AND a stated approval stands (ruling K3: `not approved` is the last reason). Otherwise it has ONE exact reason (`uncounted`), the first of the list in
 `reason`. An evasion fixture that is not met is an evasion gap and changes nothing else.
 """
 
@@ -35,10 +34,8 @@ def _row(fixture, logic_status, logic, rule_logic_reason):
     got = evaluate(logic, event)
     root = got["result"]
     row["root"], row["reasons"] = root, got["reasons"]
-    if f["expect"] == "must_not_fire":
-        row["result"] = "met" if root == "false" else "not-met" if root == "true" else "inconclusive"
-    else:
-        row["result"] = "met" if root == "true" else "not-met"
+    want = "false" if f["expect"] == "must_not_fire" else "true"
+    row["result"] = "inconclusive" if root == "unknown" else "met" if root == want else "not-met"     # ruling K9
     return row
 
 
@@ -59,7 +56,7 @@ def run_rule(derived, rule):
     # a private fixture may make a public rule fail and never makes it count: it cannot supply a missing kind
     satisfying = [row for row, fx in zip(rows, own) if rule.private or not fx.private]
     kinds = {row["expect"] for row in satisfying}
-    wrong = [r for r in rows if r["expect"] != "evasion" and r["result"] != "met"]
+    wrong = [r for r in rows if r["expect"] != "evasion" and r["result"] != "met"] + [r for r in rows if r["result"] == "invalid"]
     if wrong:
         word = "fail"
     elif {"must_fire", "must_not_fire"} <= kinds:
@@ -67,11 +64,11 @@ def run_rule(derived, rule):
     else:
         word = "missing"
     gaps = []
-    if status == "valid":
-        for row in rows:
-            if row["expect"] == "evasion" and row["result"] == "not-met":
-                gaps.append({"rule_id": rule.key, "fixture_id": row["fixture"],
-                             "reason": f"evasion fixture did not fire: root {row['root']}"})
+    for row in rows:
+        if row["expect"] == "evasion" and row["result"] != "met":
+            said = (f"evasion fixture is invalid: {row['reasons'][0]}" if row["result"] == "invalid"
+                    else f"evasion fixture did not fire: root {row['root']}")
+            gaps.append({"rule_id": rule.key, "fixture_id": row["fixture"], "reason": said})
     return {"rule": rule.key, "logic": status, "logic_reason": why, "fixtures": rows, "fixtures_result": word,
             "uncounted": _reason(derived, rule, status, why, rows, kinds), "evasion_gaps": gaps}
 
@@ -94,13 +91,15 @@ def _reason(derived, rule, status, why, rows, kinds):
     if "must_not_fire" not in kinds:
         return "no must_not_fire fixture"
     for row in rows:
-        if row["expect"] == "must_fire" and row["result"] != "met":
+        if row["expect"] == "must_fire" and row["result"] == "not-met":
             return f"must_fire fixture {row['fixture']} did not fire"
     for row in rows:
         if row["expect"] == "must_not_fire" and row["result"] == "not-met":
             return f"must_not_fire fixture {row['fixture']} fired"
     if any(row["expect"] != "evasion" and row["result"] == "inconclusive" for row in rows):
         return "a fixture is inconclusive"
+    if derived.state.get(rule.key) != "approved-stated":
+        return "not approved"
     return None
 
 

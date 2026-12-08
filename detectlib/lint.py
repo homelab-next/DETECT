@@ -217,93 +217,99 @@ NODE_KEYS = {"all": ("op", "children"), "any": ("op", "children"), "not": ("op",
 CONDITION_KEYS = ("op", "field", "value", "case")
 
 
-def _value_problems(op, node):
+def _value_problems(op, node, path):
     """(invalid reason or None, over-limit reason or None) of a condition's value. An `in` entry is a text or an integer (a float
     is not a value of the grammar: R5 numeric comparison is integers only)."""
     has = "value" in node
     if op == "exists":
-        return ("exists takes no value", None) if has else (None, None)
+        return (f"exists takes no value at {path}", None) if has else (None, None)
     if not has:
-        return f"{op} has no value", None
+        return f"{op} has no value at {path}", None
     v = node["value"]
     if op == "in":
         if not isinstance(v, list):
-            return "in takes a list of texts or integers", None
+            return f"in takes a list of texts or integers at {path}", None
         over = None
         if len(v) > MAX_IN:
             over = "in list over 200 entries"
         elif any(_isstr(e) and len(e) > MAX_VALUE for e in v):
             over = "value over 1000 characters"
-        bad = None if all(_isstr(e) or _isint(e) for e in v) else "in takes a list of texts or integers"
+        bad = None if all(_isstr(e) or _isint(e) for e in v) else f"in takes a list of texts or integers at {path}"
         return bad, over
     if op in ("gte", "lte"):
-        return (None if _isint(v) else f"{op} takes an integer"), None
+        return (None if _isint(v) else f"{op} takes a JSON integer at {path}"), None
     if op == "equals" and not (_isstr(v) or _isint(v)):
-        return "equals takes a text or an integer", None
+        return f"equals takes a text or an integer at {path}", None
     if op != "equals" and not _isstr(v):
-        return f"{op} takes a text", None
+        return f"{op} takes a text at {path}", None
     return None, ("value over 1000 characters" if _isstr(v) and len(v) > MAX_VALUE else None)
+
+
+def _word(x):
+    return _shown(x, 40) if _isstr(x) else repr(type(x).__name__)
 
 
 def validate_logic(logic):
     """R3, R4, ruling K7. Iterative, so no depth of tree is recursed into. A tree is walked node before children, children in
     order, and every position counts for depth, a node or not (the root is level 1). The first limit passed makes the logic
     `over-limit` and the walk stops; else the first problem met makes it `invalid`; else it is `valid`. A node holds only the keys
-    of its kind; a field name is a non-empty text."""
+    of its kind; a field name is a non-empty text. The reasons are the design's wording (with a place in the tree)."""
+    if not isinstance(logic, dict) or not logic:
+        return "invalid", "no condition at all"
     invalid = None
     conditions = 0
-    stack = [(logic, 1)]
+    stack = [(logic, 1, "logic")]
     while stack:
-        node, depth = stack.pop()
+        node, depth, path = stack.pop()
         if depth > MAX_DEPTH:
             return "over-limit", "depth over 10"
         if not isinstance(node, dict):
-            invalid = invalid or ("no condition" if depth == 1 else "a node is not an object")
-            continue
-        if not node:
-            invalid = invalid or "empty node"
+            invalid = invalid or f"a node that is not a table at {path}"
             continue
         op = node.get("op")
-        if not _isstr(op) or (op not in NODE_KINDS and op not in OPERATORS):
-            invalid = invalid or ("node has no op" if "op" not in node else f"unknown node kind or operator: {_shown(op)}")
+        if not _isstr(op):
+            invalid = invalid or f"a node with no op at {path}"
             continue
         if op in NODE_KINDS:
-            extra = [k for k in node if k not in NODE_KEYS[op]]
+            extra = sorted(k for k in node if k not in NODE_KEYS[op])
             if extra:
-                invalid = invalid or f"a key the node does not take: {_shown(extra[0])}"
+                invalid = invalid or f"unknown key {_word(extra[0])} at {path}"
             if op == "not":
                 if "child" not in node:
-                    invalid = invalid or "not has no child"
+                    invalid = invalid or f"not has no child table at {path}"
                 else:
-                    stack.append((node["child"], depth + 1))
+                    stack.append((node["child"], depth + 1, f"{path}.child"))
                 continue
             kids = node.get("children")
             if not isinstance(kids, list):
-                invalid = invalid or f"{op} has no children list"
+                invalid = invalid or f"{op} has no list of children at {path}"
             elif not kids:
-                invalid = invalid or f"empty node: {op} has no children"
+                invalid = invalid or f"empty {op} node at {path}"
             elif len(kids) > MAX_CHILDREN:
                 return "over-limit", "more than 50 children in one node"
             else:
-                for kid in reversed(kids):
-                    stack.append((kid, depth + 1))
+                for number in range(len(kids) - 1, -1, -1):
+                    stack.append((kids[number], depth + 1, f"{path}.children[{number}]"))
+            continue
+        if op not in OPERATORS:
+            invalid = invalid or f"unknown node kind or operator {_word(op)} at {path}"
             continue
         conditions += 1
         if conditions > MAX_CONDITIONS:
             return "over-limit", "more than 200 conditions in all"
-        extra = [k for k in node if k not in CONDITION_KEYS]
+        extra = sorted(k for k in node if k not in CONDITION_KEYS)
         if extra:
-            invalid = invalid or f"a key the node does not take: {_shown(extra[0])}"
+            invalid = invalid or f"unknown key {_word(extra[0])} at {path}"
         field = node.get("field")
         if not _isstr(field):
-            invalid = invalid or "non-text field name"
+            invalid = invalid or f"non-text field name at {path}"
         elif len(field) > MAX_VALUE:
             return "over-limit", "field name over 1000 characters"
         elif not field:
-            invalid = invalid or "empty field name"
+            invalid = invalid or f"empty field name at {path}"
         if "case" in node and not isinstance(node["case"], bool):
-            invalid = invalid or "case is not true or false"
-        bad, over = _value_problems(op, node)
+            invalid = invalid or f"case is not true or false at {path}"
+        bad, over = _value_problems(op, node, path)
         if over:
             return "over-limit", over
         invalid = invalid or bad
@@ -341,7 +347,7 @@ def validate_event(event):
         value, depth = stack.pop()
         if isinstance(value, (dict, list)):
             if depth > EVENT_DEPTH:
-                return "invalid", "event depth over 8"
+                return "invalid", "event deeper than 8 levels"
             if isinstance(value, dict):
                 keys += len(value)
                 if keys > EVENT_KEYS:
@@ -352,9 +358,9 @@ def validate_event(event):
     try:
         size = len(json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"))
     except (ValueError, TypeError, RecursionError, UnicodeEncodeError):
-        return "invalid", "event cannot be stored as JSON"
+        return "invalid", "event cannot be read as JSON"
     if size > EVENT_BYTES:
-        return "invalid", "event over 64 KiB as stored"
+        return "invalid", "event over 64 KiB"
     return "valid", ""
 
 
@@ -464,7 +470,7 @@ def evaluate(logic, event):
     res, reasons = _eval(logic, event)
     _LOWER.clear()
     if len(reasons) > REASONS_CAP:
-        reasons = reasons[:REASONS_CAP - 1] + [f"cut: {len(reasons) - REASONS_CAP + 1} reasons not shown"]
+        reasons = reasons[:REASONS_CAP - 1] + [f"cut: {len(reasons) - REASONS_CAP + 1} more reasons"]
     return {"result": res, "fired": res is True, "reasons": reasons}
 
 
@@ -645,6 +651,7 @@ class _Model:
     def __init__(self, fold):
         self.fold = fold
         self.superseded = set()
+        self.replaced_by = {}               # superseded key -> [the keys that replace it]: a later version first, then `replaces`
         self.live = {}                      # id -> live key (the highest version)
         for kind, _, _ in KINDS:
             for rid, versions in fold.by_id[kind].items():
@@ -653,10 +660,16 @@ class _Model:
                 for v, key in versions.items():
                     if v != top:
                         self.superseded.add(key)
+                        self.replaced_by.setdefault(key, []).append(versions[top])
+        for kind, _, _ in KINDS:
             for key in fold.keys(kind):
+                if kind != "request" and key != self.live.get(_base(key)):
+                    continue                # only the live version of a record says what it replaces
                 target = _base(fold.get(kind, key).get("replaces"))
                 if target and target != key.split("@")[0] and target in fold.by_id[kind]:
-                    self.superseded.update(fold.by_id[kind][target].values())
+                    for old in fold.by_id[kind][target].values():
+                        self.superseded.add(old)
+                        self.replaced_by.setdefault(old, []).append(key)
         self.decisions = {}                 # target key -> [(sort key, decision id, word)] of the non-stale ones
         self.stale = {}                     # decision id -> True
         for did in fold.keys("decision"):
@@ -701,7 +714,7 @@ class _Model:
         return self._fixture_index
 
     def fixtures_of(self, rec):
-        """-> ([(key, record)], [names with no stored fixture]) for a rule record."""
+        """-> ([(key, record)], [names with no stored fixture]) for the fixtures a rule record NAMES (its `fixtures` list)."""
         names = rec.get("fixtures") if isinstance(rec.get("fixtures"), list) else []
         got, lost, seen = [], [], set()
         for n in names:
@@ -713,14 +726,21 @@ class _Model:
                 got.append((key, self.fold.get("fixture", key)))
         return got, lost
 
+    def fixtures_for(self, rec):
+        """The live fixtures whose `rule_id` is this rule's id: the fixture says which rule it tests (ruling K8); the rule's own
+        list of names is checked for gaps and is not what links them."""
+        rid = rec.get("id")
+        return [(key, self.fold.get("fixture", key)) for key in self.fold.keys("fixture")
+                if key not in self.superseded and self.fold.get("fixture", key).get("rule_id") == rid]
+
     def rule(self, key):
         """The derived facts about one rule version."""
         if key in self._rules:
             return self._rules[key]
         rec = self.fold.get("rule", key)
-        has_logic = "logic" in rec and rec["logic"] is not None
+        has_logic = rec.get("logic") is not None and rec.get("logic") != {}
         word, reason = validate_logic(rec.get("logic")) if has_logic else ("invalid", "no logic")
-        fixtures, lost = self.fixtures_of(rec)
+        fixtures = self.fixtures_for(rec)
         rows = []
         for fkey, frec in fixtures:
             expect = frec.get("expect") if frec.get("expect") in EXPECTS else "must_fire"
@@ -729,7 +749,7 @@ class _Model:
                 rows.append({"key": fkey, "expect": expect, "status": "invalid", "result": None, "reason": ev_reason})
             elif word != "valid":
                 rows.append({"key": fkey, "expect": expect, "status": "inconclusive", "result": None,
-                             "reason": "logic is not " + "valid"})
+                             "reason": "logic is not valid"})
             else:
                 res = evaluate(rec["logic"], frec["event"])["result"]
                 rows.append({"key": fkey, "expect": expect, "status": met(expect, res), "result": res, "reason": ""})
@@ -737,14 +757,14 @@ class _Model:
         fire = [r for r in rows if r["expect"] == "must_fire"]
         quiet = [r for r in rows if r["expect"] == "must_not_fire"]
         counted = fire + quiet
-        if not rows:
-            fixtures_word = "missing"
-        elif word != "valid" or any(r["status"] != "met" for r in counted) or any(r["status"] == "invalid" for r in rows):
+        # ruling K10: `fail` when a must_fire or must_not_fire fixture is not met or any fixture is invalid; else `pass` with
+        # both kinds; else `missing` (no fixtures, or one of the two required kinds absent)
+        if any(r["status"] != "met" for r in counted) or any(r["status"] == "invalid" for r in rows):
             fixtures_word = "fail"
-        elif not fire or not quiet:
-            fixtures_word = "missing"
-        else:
+        elif fire and quiet:
             fixtures_word = "pass"
+        else:
+            fixtures_word = "missing"
         why = None
         if not has_logic:
             why = "rule has no logic"
@@ -763,14 +783,18 @@ class _Model:
             elif not quiet:
                 why = "no must_not_fire fixture"
             else:
-                for r in counted:
+                for r in fire:
                     if r["status"] == "not-met":
-                        why = (f"must_fire fixture {r['key']} did not fire" if r["expect"] == "must_fire"
-                               else f"must_not_fire fixture {r['key']} fired")
+                        why = f"must_fire fixture {r['key']} did not fire"
                         break
                 else:
-                    if any(r["status"] == "inconclusive" for r in counted):
-                        why = "a fixture is inconclusive"
+                    for r in quiet:
+                        if r["status"] == "not-met":
+                            why = f"must_not_fire fixture {r['key']} fired"
+                            break
+                    else:
+                        if any(r["status"] == "inconclusive" for r in counted):
+                            why = "a fixture is inconclusive"
         out = {"logic": word, "logic_reason": reason, "rows": rows, "fixtures": fixtures_word, "uncounted": why}
         self._rules[key] = out
         return out
@@ -825,30 +849,48 @@ def _read_sources(sources):
     return list(doc), None
 
 
+def _evasion_reason(row):
+    """The one line a fixture of `evasion` that was not met is listed with (ruling K9)."""
+    if row["status"] == "invalid":
+        return "evasion fixture is invalid: " + row["reason"]
+    return f"evasion fixture did not fire: root {'false' if row['result'] is False else 'unknown'}"
+
+
+def _why_uncounted(model, key, facts):
+    """The one reason a rule version does not count, or None where it does. Ruling K3: it counts only when it is live, its logic
+    is valid, its fixtures pass AND a stated approval stands; `not approved` comes last, after every fault of the rule."""
+    if key in model.superseded:
+        return "superseded by " + ", ".join(model.replaced_by.get(key, ["another record"]))
+    if facts["uncounted"]:
+        return facts["uncounted"]
+    if model.state(key) != "approved-stated":
+        return "not approved"
+    return None
+
+
 def derive_coverage(path, sources=None, as_of=None):
-    """The detect-coverage/1 document, derived (decisions: a rule counts only when it is live, its logic is valid, it has a
-    must_fire and a must_not_fire fixture and every one is met). `rules` and `rule_id` are rule keys `id@version`."""
+    """The detect-coverage/1 document, derived (decisions and ruling K3: a rule counts only when it is live, its logic is valid,
+    it has a must_fire and a must_not_fire fixture, every one is met, and a stated approval stands). `rules` and `rule_id` are
+    rule keys `id@version`; a superseded version is listed under `uncounted`."""
     fold, model = _folder_and_model(path)
     names, note = _read_sources(sources)
     counted, uncounted, gaps, awaiting = {}, [], [], []
     for key in fold.keys("rule"):
-        if not model.is_live(key):
-            continue
         rec = fold.get("rule", key)
         facts = model.rule(key)
+        live = model.is_live(key)
         tele = rec.get("telemetry") if isinstance(rec.get("telemetry"), dict) else {}
         src = tele.get("source") if _isstr(tele.get("source")) else ""
-        if names is not None and src not in names:
+        if live and names is not None and src not in names:
             awaiting.append({"rule_id": key, "source": src})
             continue
-        for r in facts["rows"]:
-            if r["expect"] == "evasion" and r["status"] != "met":
-                gaps.append({"rule_id": key, "fixture_id": r["key"],
-                             "reason": {"not-met": "evasion fixture did not fire",
-                                        "inconclusive": "evasion fixture is inconclusive",
-                                        "invalid": "evasion fixture is invalid: " + r["reason"]}[r["status"]]})
-        if facts["uncounted"]:
-            uncounted.append({"rule_id": key, "reason": facts["uncounted"]})
+        if live:
+            for r in facts["rows"]:
+                if r["expect"] == "evasion" and r["status"] != "met":
+                    gaps.append({"rule_id": key, "fixture_id": r["key"], "reason": _evasion_reason(r)})
+        why = _why_uncounted(model, key, facts)
+        if why:
+            uncounted.append({"rule_id": key, "reason": why})
             continue
         for tag in rec.get("attack") if isinstance(rec.get("attack"), list) else []:
             if attack_kind(tag) == "technique":
@@ -1491,7 +1533,7 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
 
 _REASON_STARTS = ("no must_fire fixture", "no must_not_fire fixture", "a fixture is inconclusive", "rule has no logic",
                   "rule names no fixtures", "rule has invalid logic: ", "rule has over-limit logic: ",
-                  "must_fire fixture ", "must_not_fire fixture ", "fixture ")
+                  "must_fire fixture ", "must_not_fire fixture ", "fixture ", "superseded by ", "not approved")
 
 
 def check_coverage(document, path, sources=None, as_of=None):
@@ -1545,6 +1587,8 @@ def check_coverage(document, path, sources=None, as_of=None):
                 add(f"D72 counted rule {r} has over-limit logic")
             elif facts["uncounted"]:
                 add(f"D73 counted rule {r} does not count: {facts['uncounted']}")
+            elif model.state(r) != "approved-stated":
+                add(f"D76 counted rule {r} has no stated approval standing (it is {model.state(r)}): approval is needed to count")
             tags = hit[1].get("attack") if isinstance(hit[1].get("attack"), list) else []
             if row["technique"] not in tags:
                 add(f"D54 technique {_shown(row['technique'], 20)} is counted from {r}, which does not tag it")
@@ -1571,7 +1615,7 @@ def check_coverage(document, path, sources=None, as_of=None):
         if rid in by_rule:
             add(f"D50 rule {rid} is listed uncounted, but it counts")
         elif rid not in want_uncounted:
-            add(f"D50 rule {_shown(rid, 40)} is listed uncounted, but it is not a live, stored rule that is uncounted")
+            add(f"D50 rule {_shown(rid, 40)} is listed uncounted, but it is not a stored rule that is uncounted")
         elif _isstr(reason) and reason != want_uncounted[rid]:
             add(f"D51 rule {rid} is uncounted for `{want_uncounted[rid]}`, the document says `{_shown(reason, 60)}`")
     for rid in want_uncounted:

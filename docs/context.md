@@ -12,5 +12,5 @@ and only these, all read as hostile data (a link is never followed, a file over 
 
 The overlay can only add caution. It moves rules to awaiting-source and never back; a private fixture can make a public rule fail and
 never supplies a fixture kind the rule lacks; nothing in it sets a state, a trust word or a gate; a private record cannot be decided
-here. An answer that read it is `private: true`, and so is every answer over a `--data` folder. The MCP server takes the folder from
+here, so a private rule is listed `not approved` and never counts (approval is needed to count). An answer that read it is `private: true`, and so is every answer over a `--data` folder. The MCP server takes the folder from
 its environment, never from a tool's argument. Real rules, organisation rules and snapshots live there, never in this repository.

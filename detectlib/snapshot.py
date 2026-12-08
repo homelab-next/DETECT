@@ -105,7 +105,7 @@ class Snapshots:
         found = self.get(catalogue["library"])
         if found is None:
             return "not-known", NOT_KNOWN
-        wanted = [i for t, i in references(fields["decisions"], lambda token: token == text.fold(catalogue["library"]))]
+        wanted = [i for t, i in references(refs_of(fields), lambda token: token == text.fold(catalogue["library"]))]
         sha = found.ids.get(wanted[0]) if len(set(wanted)) == 1 else None
         if sha is None:
             if found.cut or found.skipped:
@@ -117,13 +117,21 @@ class Snapshots:
         return "fresh", None
 
 
+def refs_of(fields):
+    """The `<token>:<id>` references a record holds: the hunt_refs and clear_refs of its triage guidance."""
+    triage = fields.get("triage")
+    if not isinstance(triage, dict):
+        return []
+    return [r for key in ("hunt_refs", "clear_refs") for r in triage.get(key, []) if isinstance(r, str)]
+
+
 def references(entries, known):
-    """The distinct (token, id) references the scopes of decision entries hold, in order of appearance: `<token>:<id>` where
+    """The distinct (token, id) references a list of reference texts holds, in order of appearance: `<token>:<id>` where
     the token is one `known` accepts (a family token or one a snapshot was given for), the ID is what follows the first `:`
     up to a character that is not part of an ID, a trailing `.` stripped (design 2.7)."""
     found = []
     for entry in entries:
-        for token, ident in REFERENCE.findall(entry["scope"]):
+        for token, ident in REFERENCE.findall(entry):
             ident = ident.rstrip(".")
             if ident and known(token) and (token, ident) not in found:
                 found.append((token, ident))

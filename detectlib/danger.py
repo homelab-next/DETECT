@@ -108,15 +108,16 @@ _SPOOF = re.compile(r"\[\s*withheld\s*:")
 
 def _vocabulary():
     """Everything the library ships that the screen must never withhold: its pinned public words and wordings."""
-    pinned = set(model.LIBRARIES) | set(model.LEVELS) | set(model.GATES) | set(model.DECISION_WORDS) | set(model.STATES)
-    pinned |= set(model.FLAGS) | set(model.STANDINGS) | set(model.TRUST_WORDS) | set(model.LABELS) | set(model.KIND_ORDER)
-    pinned |= {model.OTHER, model.TOKEN}
-    pinned |= {schema for _, schema, _ in model.KINDS.values()}
-    pinned |= {"library-answer/1", "library-describe/1", "library-catalogue/1", "goals-context/1", "goals-authorities/1"}
+    pinned = set(model.LIBRARIES) | set(model.SEVERITIES) | set(model.EXPECTS) | set(model.DECISION_WORDS)
+    pinned |= set(model.STATES) | set(model.FLAGS) | set(model.STANDINGS) | set(model.TRUST_WORDS) | set(model.LABELS)
+    pinned |= set(model.KIND_ORDER) | set(model.LOGIC_STATUSES) | set(model.FIXTURE_RESULTS) | set(model.FIXTURES_WORDS)
+    pinned |= set(model.REQUEST_STATUSES) | {model.TOKEN, "true", "false", "unknown"}
+    pinned |= {schema for _, schema, *_ in model.KINDS.values()}
+    pinned |= {"library-answer/1", "library-describe/1", "library-catalogue/1", "detect-coverage/1"}
     pinned |= set(model.NOTES.values()) | set(model.DEFAULT_ROWS.values())
     pinned |= {row for row in model.GAP.values() if "{" not in row}
     pinned |= {row.format(f=field) for row in model.GAP_FIELD.values() for field in
-               {f for fields in model.INPUT_KEYS.values() for f in fields} | {"id", "body_file"}}
+               {f for fields in model.INPUT_KEYS.values() for f in fields}}
     return frozenset(pinned)
 
 

@@ -14,12 +14,8 @@ from . import danger
 from .model import TEXT_CAP
 
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
+REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@-]{0,99}")     # a record's key: `det.slug@2` or `DRQ-0001`
 _FORM = re.compile(r"x-[0-9a-f]{16}")
-
-
-def record_id(prefix):
-    """The pattern of the IDs of a kind: `DOC-` and four digits or more (design 12, G01 to G05)."""
-    return re.compile(prefix + r"-[0-9]{4,}")
 
 
 def is_date(value):
@@ -89,6 +85,6 @@ def safe_id(value):
     hex digits of the SHA-256 of its text, so the same text is always the same and two texts that differ in a hidden
     character are two."""
     given = value if isinstance(value, str) else repr(value)
-    if TOKEN.fullmatch(given) and not _FORM.fullmatch(given):
+    if REF.fullmatch(given) and not _FORM.fullmatch(given):
         return given
     return "x-" + hashlib.sha256(given.encode("utf-8", "surrogatepass")).hexdigest()[:16]

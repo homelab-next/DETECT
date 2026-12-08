@@ -62,6 +62,26 @@ JUDGED = ("get", "list", "gaps", "catalogue", "test", "coverage", "covered", "co
           "reject", "request-close")
 
 
+def same_in_substance(shown, want):
+    """What differs between a coverage document the library printed and the one the checker derives: the techniques and their rules,
+    every uncounted rule with its reason, the awaiting-source rules, the evasion gaps with their reasons, the sources, the date."""
+    out = []
+    for key in ("counted", "generated"):
+        if shown.get(key) != want.get(key):
+            out.append(f"{key} is not the derived one")
+    for key, fields in (("uncounted", ("rule_id", "reason")), ("awaiting_source", ("rule_id",)),
+                        ("evasion_gaps", ("rule_id", "fixture_id", "reason"))):
+        rows = lambda doc: sorted(tuple(r[f] for f in fields) for r in doc[key])
+        got = rows(shown)
+        if key == "uncounted":       # the danger screen may withhold a reason: it is then shown as a placeholder
+            got = [(rid, reason if not reason.startswith("[withheld: ") else dict(rows(want)).get(rid)) for rid, reason in got]
+        if got != rows(want):
+            out.append(f"{key} is not the derived one")
+    if sorted(shown["sources"]) != sorted(want["sources"]):
+        out.append("sources is not the derived one")
+    return out
+
+
 def judged(argv, document):
     """The checker's verdict on an answer: every `--json` answer a test gets goes through lint.check_answer, and a coverage
     document through lint.check_coverage too, against the folder it was made from, so the library and the checker cannot
@@ -81,6 +101,7 @@ def judged(argv, document):
         problems = lint.check_answer(document, folder, cats, sources, as_of)
         if command == "coverage" and document.get("ok") and not document.get("cut"):      # a cut document shows part of it
             problems += lint.check_coverage(document["data"], folder, sources, as_of)
+            problems += same_in_substance(document["data"], lint.derive_coverage(folder, sources, as_of))
     except (lint.FolderUnreadable, ValueError):
         return []
     return problems

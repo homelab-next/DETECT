@@ -1,8 +1,13 @@
 # Testing
 
 `python3 -m unittest discover -t . -s tests` runs the whole suite (about a minute). No test leaves a temporary folder: every folder is
-made by `tests/support.py`, which removes it by its exact path, and `tests/test_tmp_hygiene.py` reads the tests as code and runs a slice
+made by the one helper `tests/support.py` (`tests/lintdata.py` calls it), which removes it by its exact path, and `tests/test_tmp_hygiene.py` is the
+one guard: it reads the tests as code (no maker of a temporary folder outside the helper, no removal but the helper's, no wildcard) and runs a slice
 with `TMPDIR` pointing at an empty folder that must be empty afterwards.
+
+Every `--json` answer a test gets through `tests/support.py` (`inproc`, `run_json`) is judged by the checker (`lint.check_answer`), and a
+coverage document also by `lint.check_coverage`, against the folder it was made from (`judge=False` only where a test damaged the folder on
+purpose or used the private overlay, which the checker does not read).
 
 | File | What it holds |
 |---|---|
@@ -10,9 +15,12 @@ with `TMPDIR` pointing at an empty folder that must be empty afterwards.
 | `test_store_state.py` | versions, `replaces`, cycles, decisions (winner, stale, orphan, superseded), hand-added keys, odd folders |
 | `test_coverage.py` | every reason a rule does not count, in order; evasion gaps; sources; `covered`; correlation checks; `test` |
 | `test_intake.py` | TOML and JSON, the unreadable cases and their exits, every gap note and default, caps, hostile text, pointer checks and staleness |
-| `test_decide.py` | approve, reject, request-close, idempotence, stale decisions, the checker hook |
+| `test_decide.py` | approve, reject, request-close, idempotence, stale decisions, the checker hook (it adds only: a damaged folder can still be written to) |
 | `test_context.py`, `test_mcp.py`, `test_cli_read.py` | the overlay, the seven MCP tools, the read commands and the command line |
-| `test_examples.py`, `test_scenarios.py` | the shipped folder compared byte for byte with a fresh run of `tests/make_examples.py`; ten invented end-to-end scenarios |
+| `test_examples.py`, `test_scenarios.py` | the shipped folder compared byte for byte with a fresh run of `tests/make_examples.py` (it holds approvals so several rules count and one passing rule that is `not approved`); ten invented end-to-end scenarios, each with ten or more deliberate breaks of the stored folder and of the printed coverage document that the checker must refuse |
+| `test_two_evaluators.py` | the library's evaluator and the checker's own (`detectlib/lint.py`) give the same true, false or unknown and the same `fired` for every shipped rule against every example event, every scenario input, thousands of seeded random rules and events (every operator, case, missing fields, wrong types, nested paths, lists on the path, limits at the edge), and the two validators give the same valid, invalid or over-limit for random hostile logic and trees at the edge of every limit; `DETECT_TWO=N` sets the pairs (default 4000) |
+| `test_rulings.py` | one test for each ruling of the reconciliation (K1 to K20) that holds both the library and the checker to it |
+| `test_lint*.py`, `lintdata.py` | the independent checker, written from the design alone: a clean data folder built by hand, every invariant on a one-break mutation, every leaf of every record mutated, its own evaluator's truth tables and limits, answers, coverage documents, the command line |
 | `test_fuzz.py`, `randomdetect.py` | the seeded fuzz (below) |
 | `test_bounds.py` | the limits in time and size (below) |
 | `test_contract.py`, `contract_shapes.json` | the family contract, copied unchanged except for the command name |
@@ -20,16 +28,19 @@ with `TMPDIR` pointing at an empty folder that must be empty afterwards.
 
 ## Fuzz
 
-`DETECT_FUZZ=N` sets how many seeds (default 20, about 15 seconds), `DETECT_FUZZ_START=K` the first. Each seed generates hostile and odd
+`DETECT_FUZZ=N` sets how many seeds (default 20, about 25 seconds), `DETECT_FUZZ_START=K` the first. Each seed generates hostile and odd
 rules (deep, wide, odd JSON types, huge values, homoglyph field names, unknown operators), events (deep, many keys, 200 KB values, odd
-types) and arguments, adds them, runs `test`, `coverage` (with and without a sources list), `covered`, `get`, `list`, `gaps`,
-`catalogue`, `approve` and `reject`, and does it all twice in two folders. It requires: no traceback and no internal fault; no exit 1
-and no exit 2 for honest or merely odd input (a seed's `add` may be exit 2 only when no file at all was readable); the same bytes
-stored and the same answers printed; and that the rules `coverage` counts are exactly the rules recomputed from the stored files here with
-the validator and the evaluator (so never an invalid, over-limit, failing, one-sided, inconclusive or awaiting-source rule). A second test
-drives 100 hostile (logic, event) pairs per seed straight through the evaluator.
+types) and arguments, adds them, runs `test`, approves most of the live rules, runs `coverage` (with and without a sources list), `covered`,
+`get`, `list`, `gaps`, `catalogue`, `approve` and `reject`, and does it all twice in two folders. It requires: no traceback and no internal
+fault; no exit 1 and no exit 2 for honest or merely odd input (a seed's `add` may be exit 2 only when no file at all was readable); the same
+bytes stored and the same answers printed; that every answer, and every coverage document, passes the independent checker; and that the
+rules `coverage` counts are exactly the rules recomputed from the stored files here with the validator, the evaluator and the stated
+decisions (so never an invalid, over-limit, failing, one-sided, inconclusive, unapproved or awaiting-source rule). A second test drives 100
+hostile (logic, event) pairs per seed straight through the evaluator.
 
-With `DETECT_FUZZ=24`: 1,536 commands driven; exit 0 for 87.6% and exit 3 for 12.4%; no exit 1 or 2; no traceback.
+A full run is 1,500 seeds in chunks of 100, 15 at once (about 4 minutes on 16 cores; one chunk is about 3 minutes, so a chunk under
+100 seconds is about 40 seeds): `DETECT_FUZZ=100 DETECT_FUZZ_START=<chunk x 100> python3 -m unittest tests.test_fuzz.Fuzz.test_seeds`.
+FUZZSHARES
 
 ## Bounds
 

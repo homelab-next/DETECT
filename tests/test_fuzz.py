@@ -3,8 +3,10 @@ covered, correlation-check, approve and reject.
 
 For every seed, in a temporary folder: never a traceback, never an internal fault, never exit 1 for honest or merely odd input, a
 bounded time for every evaluation, the same seed in another folder stores the same bytes and prints the same answers, and
-coverage never lists a rule that is invalid, over-limit, failing, missing a fixture kind, inconclusive or awaiting-source: each
-counted rule is recomputed here from the stored files with the evaluator and the validator. DETECT_FUZZ=N sets how many seeds
+coverage never lists a rule that is invalid, over-limit, failing, missing a fixture kind, inconclusive, unapproved or
+awaiting-source: each counted rule is recomputed here from the stored files with the evaluator, the validator and the stated
+decisions. Every answer of every step also passes the independent checker (tests/support.py judges each one, and each coverage
+document, against the folder it was made from). A full run is about 1,500 seeds in chunks of 100 (see docs/testing.md). DETECT_FUZZ=N sets how many seeds
 (default 20), DETECT_FUZZ_START=K the first.
 """
 import collections
@@ -148,7 +150,7 @@ def drive(seed, root):
     _, listed = run.go(["list", "--data", data, "--kind", "rule"])
     for row in listed["data"]["items"]:
         if row["state"] == "draft" and rng.random() < 0.7:       # approval is needed to count: most live rules are approved
-            run.go(["approve", row["id"], "--by", "Q. Approver", "--date", "2026-04-02", "--data", data], ok=(0, 1, 3))
+            run.go(["approve", row["id"], "--by", "Q. Approver", "--date", "2026-04-02", "--data", data])
     code, doc = run.go(["coverage", "--data", data, "--as-of", "2026-05-01"])
     counted = {r for row in doc["data"]["counted"] for r in row["rules"]}
     assert counted == expected_counted(data, None), f"seed {seed}: counted {sorted(counted)} is not what the stored files say"

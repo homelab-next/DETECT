@@ -219,6 +219,36 @@ class EventEdges(unittest.TestCase):
 
 
 class Validator(unittest.TestCase):
+    def test_random_trees_at_the_edge_of_every_limit_have_one_verdict_and_one_reason_for_a_limit(self):
+        rng = random.Random(7)
+        seen = {"valid": 0, "invalid": 0, "over-limit": 0}
+        for n in range(max(300, PAIRS // 4)):
+            depth, width = rng.choice([9, 10, 11]), rng.choice([1, 49, 50, 51])
+            size = rng.choice([999, 1000, 1001])
+            leaf = rng.choice([
+                {"op": "contains", "field": "f" * rng.choice([999, 1000, 1001]), "value": "v"},
+                {"op": "contains", "field": "f", "value": "v" * size},
+                {"op": "in", "field": "f", "value": ["v"] * rng.choice([199, 200, 201])},
+                {"op": "in", "field": "f", "value": ["v" * size]},
+                {"op": "exists", "field": "f"}])
+            node = {"op": "any", "children": [leaf] * width}
+            for _ in range(depth - 2):
+                node = {"op": rng.choice(["not", "all"]), "child": node} if rng.random() < 0.5 else {"op": "all", "children": [node]}
+            for _ in range(rng.choice([0, 0, 1, 3])):               # a fault somewhere: an empty node, a stray key, a bad type
+                holder = node
+                while isinstance(holder.get("children"), list) and holder["children"] and isinstance(holder["children"][0], dict) \
+                        and rng.random() < 0.7:
+                    holder = holder["children"][0]
+                if isinstance(holder.get("children"), list):
+                    holder["children"] = [dict(rng.choice([{"op": "all", "children": []}, {"op": "exists", "field": "f", "x": 1},
+                                                           {"op": "gte", "field": "f", "value": "5"}]))] + holder["children"][1:]
+            a, b = lib_logic.check(node), lint.validate_logic(node)
+            self.assertEqual(a[0], b[0], (n, a, b))
+            if a[0] == "over-limit":
+                self.assertEqual(a[1], b[1], n)
+            seen[a[0]] += 1
+        self.assertTrue(all(v > 0 for v in seen.values()), seen)
+
     def test_random_hostile_logic_has_one_verdict(self):
         counts = {"valid": 0, "invalid": 0, "over-limit": 0}
         for seed in range(START, START + PAIRS):

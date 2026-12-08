@@ -1,4 +1,5 @@
 """A seeded generator of hostile and merely odd rules, events and arguments (the same seed gives the same files)."""
+import copy
 import json
 import random
 
@@ -17,7 +18,7 @@ class Generator:
         self.seed, self.rng = seed, random.Random(seed)
 
     def pick(self, items):
-        return items[self.rng.randrange(len(items))]
+        return copy.deepcopy(items[self.rng.randrange(len(items))])      # never the shared object: a seed must not change the next
 
     def value(self, op):
         r = self.rng

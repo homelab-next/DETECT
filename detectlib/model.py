@@ -104,6 +104,7 @@ GAP_FIELD = {
     "invisible": "{f}: invisible or control characters were removed",
     "cut_text": "cut: {f} is longer than 1000 characters",
     "nan": "{f}: a number that is not finite was read as null",
+    "float": "{f}: a number that is not a whole number was read as null (a stored record holds no float)",
 }
 DEFAULT_ROWS = {
     "refs_unchecked": "references: not checked (no catalogue for {t})",

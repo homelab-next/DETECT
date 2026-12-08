@@ -16,14 +16,14 @@ import os
 import sys
 import traceback
 
-from . import catalogue, context, contract, coverage, decide, describe, intake, serve, snapshot, store, template
+from . import catalogue, checkcmd, context, contract, coverage, decide, describe, intake, serve, snapshot, store, template
 from .canon import dumps
 from .files import Unreadable
 from .model import TOKEN
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "examples")
 COMMANDS = ("describe", "catalogue", "get", "list", "gaps", "template", "add", "approve", "reject", "request-close", "test",
-            "coverage", "covered", "correlation-check", "scenarios")
+            "coverage", "covered", "correlation-check", "check", "scenarios")
 
 
 class Unreadable_(Exception):
@@ -75,6 +75,8 @@ def parser():
     sub.add_parser("coverage", parents=[common, asof, src], help="the derived detect-coverage/1")
     cov = sub.add_parser("covered", parents=[common, asof, src], help="is a technique covered: the counted rules or the reason")
     cov.add_argument("technique")
+    sub.add_parser("check", parents=[common, snaps, asof, src],
+                   help="the independent checker over the data folder: exit 0 clean, 3 notes, 1 a problem, 2 unreadable")
     cc = sub.add_parser("correlation-check", parents=[common], help="check a correlation definition")
     cc.add_argument("id")
     add = sub.add_parser("add", parents=[common, snaps], help="store records from TOML or JSON files (needs --data to store)")
@@ -206,6 +208,9 @@ def main(argv=None):
             for note in library.folder_notes() + extra:
                 print(f"detect: note: {note}", file=sys.stderr)
             return 3 if incomplete or overlay.problem else 0
+        if command == "check":
+            document, code = checkcmd.run(library.store.root, list(args.catalogue), args.sources, as_of, private)
+            return _print(document, code, as_json)
         snaps = snapshot.load(getattr(args, "catalogue", []) or [])
         overlay.add_snapshots(snaps)
         problem = False

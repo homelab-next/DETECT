@@ -52,6 +52,8 @@ COMMANDS = (
     {"name": "correlation-check", "emits": contract.ANSWER, "arguments": ["id"], "action_effect": "read-only",
      "example": ["correlation-check", "corr.example-process-and-login@1", "--json"],
      "unknown": ["correlation-check", "corr.nothing-here", "--json"]},
+    {"name": "check", "emits": contract.ANSWER, "arguments": ["catalogue", "sources", "as-of"], "action_effect": "read-only",
+     "example": ["check", "--as-of", "2026-06-01", "--json"]},
     {"name": "scenarios", "emits": contract.ANSWER, "arguments": [], "action_effect": "read-only",
      "example": ["scenarios", "--json"]},
     # without --data these write nothing: they say what they would do (the example reads the shipped examples)

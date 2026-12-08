@@ -125,7 +125,7 @@ class Overlay(unittest.TestCase):
     def test_the_environment_names_the_private_folder(self):
         ctx = ctx_with(self, sources='sources = ["authentication"]\n')
         from .support import run_json
-        code, doc, _ = run_json(["coverage"], env={"FAMILY_PRIVATE_DIR": str(ctx)})
+        code, doc, _ = run_json(["coverage"], judge=False, env={"FAMILY_PRIVATE_DIR": str(ctx)})
         self.assertEqual(doc["data"]["sources"], ["authentication"])
         self.assertTrue(doc["private"])
 

@@ -12,7 +12,7 @@ class Read(unittest.TestCase):
         self.assertEqual([t["name"] for t in doc["tools"]], ["detect_coverage", "detect_covered", "detect_describe", "detect_find",
                                                              "detect_gaps", "detect_get", "detect_list"])
         self.assertEqual({c["name"] for c in doc["commands"]}, {"describe", "catalogue", "get", "list", "gaps", "template", "test",
-                         "coverage", "covered", "correlation-check", "scenarios", "add", "approve", "reject", "request-close"})
+                         "coverage", "covered", "correlation-check", "check", "scenarios", "add", "approve", "reject", "request-close"})
         for schema in ("detect-rule/1", "detect-fixture/1", "detect-correlation/1", "detect-request/1", "detect-decision/1",
                        "detect-coverage/1"):
             self.assertIn(schema, doc["schemas"])
@@ -119,9 +119,9 @@ class Read(unittest.TestCase):
 
     def test_the_text_forms_of_the_read_commands(self):
         for argv in (["list"], ["gaps"], ["coverage"], ["covered", "T1059"], ["test"], ["get", "det.example-file-drop"],
-                     ["correlation-check", "corr.example-broken"], ["template", "rule"], ["scenarios"], ["describe"]):
+                     ["correlation-check", "corr.example-broken"], ["template", "rule"], ["check"], ["scenarios"], ["describe"]):
             code, out, err = run(argv)
-            self.assertEqual(code, 0, argv)
+            self.assertEqual(code, 3 if argv == ["check"] else 0, argv)       # the examples hold odd things on purpose
             self.assertNotIn("Traceback", out + err)
             self.assertTrue(out.strip())
             self.assertFalse(any(ord(c) < 32 and c not in "\n\t" for c in out))

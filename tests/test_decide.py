@@ -128,7 +128,7 @@ class Gate(unittest.TestCase):
         data = tmp(self)
         calls = []
 
-        def hook(view):
+        def hook(view, before=None):
             calls.append(sorted(view))
             return ["a problem the checker found"]
 
@@ -139,14 +139,18 @@ class Gate(unittest.TestCase):
         self.assertEqual((code, doc["error"]["problems"]), (1, ["a problem the checker found"]))
         self.assertEqual(calls, [["requests/DRQ-0001.json"]])
         self.assertFalse((data / "requests").exists())
-        with mock.patch("detectlib.checkhook.check_before_write", lambda view: []):
+        with mock.patch("detectlib.checkhook.check_before_write", lambda view, before=None: []):
             code, doc, _ = inproc(["add", "request", write(root, "r.toml", 'schema = "detect-request/1"\ntechnique = "T1"\n'),
                                    "--data", data, "--date", "2026-03-01"])
         self.assertEqual(code, 0)
 
-    def test_the_shipped_hook_refuses_nothing_and_has_the_agreed_signature(self):
+    def test_the_shipped_hook_is_the_checker_and_reports_only_what_the_write_adds(self):
         from detectlib import checkhook
-        self.assertEqual(checkhook.check_before_write({"rules/det.x@1.json": "{}"}), [])
+        broken = {"rules/det.x@1.json": "{}"}
+        problems = checkhook.check_before_write(broken)
+        self.assertTrue(problems)
+        self.assertEqual(checkhook.check_before_write(broken, broken), [])         # a damaged folder can still be written to
+        self.assertEqual(checkhook.check_before_write({}, broken), [])
 
 
 if __name__ == "__main__":

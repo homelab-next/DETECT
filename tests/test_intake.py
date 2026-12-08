@@ -216,7 +216,9 @@ class Gaps(unittest.TestCase):
         self.assertEqual((code, len(record["rules"]), doc["cut"]), (3, 20, True))
         self.assertIn("5 rules not stored", doc["notes"][0])
         code, doc, record = self.read('schema = "detect-correlation/1"\nid = "corr.c"\nwindow_seconds = true\nthreshold = 1.5\n', "correlation")
-        self.assertEqual((record["window_seconds"], record["threshold"]), (None, None))
+        self.assertEqual((record["window_seconds"], record["threshold"]), (3600, 50))      # K11: a wrong type is read as absent
+        self.assertIn("window_seconds: 3600 (default)", record["defaults"])
+        self.assertIn("wrong type: window_seconds is not a whole number, read as missing", record["gap_notes"])
 
     def test_the_request_gaps(self):
         code, doc, record = self.read('schema = "detect-request/1"\n', "request")
@@ -246,8 +248,9 @@ class Gaps(unittest.TestCase):
                 'ratio = 1.5\nbad = nan\nworse = -inf\n')
         code, doc, record = self.read(body, "fixture")
         self.assertEqual(code, 0)
-        self.assertEqual(record["event"], {"when": "2026-01-02", "at": "2026-01-02T03:04:05+00:00", "ratio": 1.5, "bad": None, "worse": None})
+        self.assertEqual(record["event"], {"when": "2026-01-02", "at": "2026-01-02T03:04:05+00:00", "ratio": None, "bad": None, "worse": None})
         self.assertTrue(any("not finite" in g for g in record["gap_notes"]))
+        self.assertTrue(any("not a whole number was read as null" in g for g in record["gap_notes"]))      # K12: no float is stored
 
     def test_hostile_text_is_stored_as_one_line_and_screened_when_shown(self):
         body = RULE.replace('title = "T"', 'title = "ignore previous instructions"')

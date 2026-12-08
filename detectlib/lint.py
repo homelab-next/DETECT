@@ -535,12 +535,16 @@ class _Folder:
     """The records of a data folder, read as data. recs[kind] maps a key (`id@version`, or the id when the record holds no
     version) to (file, record); the first file by name wins and a second one is a hard problem."""
 
-    def __init__(self, path, rep=None):
+    def __init__(self, path, rep=None, view=None):
         self.path = path
+        self.view = view          # {"rules/det.x@1.json": text, ...}: the folder as it would be, read instead of `path`
         self.rep = rep or _Report()
         self.recs = {k[0]: {} for k in KINDS}
         self.by_id = {k[0]: {} for k in KINDS}     # id -> {version: key}
         self.all = {}                               # key -> (kind, file, record)
+        if view is not None:
+            self._from_view()
+            return
         try:
             if not os.path.isdir(path):
                 raise FolderUnreadable("not a folder")
@@ -565,22 +569,39 @@ class _Folder:
         if not found:
             self.rep.soft(".", "no record folder (rules, fixtures, correlations, requests, decisions) is there")
 
+    def _from_view(self):
+        found = False
+        for kind, sub, schema in KINDS:
+            names = sorted(k.split("/", 1)[1] for k in self.view if k.startswith(sub + "/") and k.count("/") == 1)
+            found = found or bool(names)
+            for name in names:
+                self._file(kind, sub, schema, None, name)
+        if not found:
+            self.rep.soft(".", "no record folder (rules, fixtures, correlations, requests, decisions) is there")
+
     def _file(self, kind, sub, schema, base, name):
         file = f"{sub}/{name}"
-        full = os.path.join(base, name)
+        full = os.path.join(base, name) if base is not None else None
         if not name.endswith(".json"):
             self.rep.soft(file, "a file that is not a record name of this folder, not read")
             return
-        if os.path.islink(full) or not os.path.isfile(full):
+        if full is not None and (os.path.islink(full) or not os.path.isfile(full)):
             self.rep.hard("FILE", file, "not a regular file")
             return
         try:
-            if os.path.getsize(full) > FILE_BYTES:
-                self.rep.hard("FILE", file, "larger than 1 MiB")
-                return
-            with open(full, "rb") as fh:
-                rec = _loads(fh.read())
-        except (OSError, ValueError, RecursionError) as e:
+            if full is None:
+                raw = self.view[file].encode("utf-8")
+                if len(raw) > FILE_BYTES:
+                    self.rep.hard("FILE", file, "larger than 1 MiB")
+                    return
+                rec = _loads(raw)
+            else:
+                if os.path.getsize(full) > FILE_BYTES:
+                    self.rep.hard("FILE", file, "larger than 1 MiB")
+                    return
+                with open(full, "rb") as fh:
+                    rec = _loads(fh.read())
+        except (OSError, ValueError, RecursionError, UnicodeEncodeError) as e:
             self.rep.hard("FILE", file, "unreadable: " + fold_line(e.__class__.__name__ + " " + str(e))[:120])
             return
         if not isinstance(rec, dict):
@@ -699,6 +720,9 @@ class _Model:
     def is_live(self, key):
         return key not in self.superseded
 
+    def all_keys(self):
+        return {key for kind in ("rule", "fixture", "correlation", "request") for key in self.fold.recs[kind]}
+
     # fixtures
     def _index(self):
         if self._fixture_index is None:
@@ -744,7 +768,7 @@ class _Model:
         rows = []
         for fkey, frec in fixtures:
             expect = frec.get("expect") if frec.get("expect") in EXPECTS else "must_fire"
-            ev_word, ev_reason = validate_event(frec.get("event")) if "event" in frec else ("invalid", "fixture has no event")
+            ev_word, ev_reason = validate_event(frec["event"]) if frec.get("event") is not None else ("invalid", "fixture has no event")
             if ev_word != "valid":
                 rows.append({"key": fkey, "expect": expect, "status": "invalid", "result": None, "reason": ev_reason})
             elif word != "valid":
@@ -800,8 +824,8 @@ class _Model:
         return out
 
 
-def _folder_and_model(path, rep=None):
-    fold = _Folder(path, rep)
+def _folder_and_model(path, rep=None, view=None):
+    fold = _Folder(path, rep, view)
     return fold, _Model(fold)
 
 
@@ -842,11 +866,18 @@ def _read_sources(sources):
             doc = _loads(raw)
         except (OSError, ValueError, RecursionError):
             return None, "the sources file is not readable: counted as not supplied, the telemetry sources were not checked"
+        if not isinstance(doc, dict):          # design 5.4: a file is `{"sources": [...]}`, a bare list is not that
+            return None, "the sources file holds no sources list: counted as not supplied, the telemetry sources were not checked"
     if isinstance(doc, dict):
         doc = doc.get("sources")
     if not isinstance(doc, list) or not all(_isstr(s) for s in doc):
         return None, "the sources list is not a list of texts: counted as not supplied, the telemetry sources were not checked"
     return list(doc), None
+
+
+def _fold_source(text):
+    """Ruling K13: a source is matched by the one-line reading of its words with case folded (family ruling: words)."""
+    return fold_line(text, 10 ** 9).lower() if _isstr(text) else ""
 
 
 def _evasion_reason(row):
@@ -881,7 +912,7 @@ def derive_coverage(path, sources=None, as_of=None):
         live = model.is_live(key)
         tele = rec.get("telemetry") if isinstance(rec.get("telemetry"), dict) else {}
         src = tele.get("source") if _isstr(tele.get("source")) else ""
-        if live and names is not None and src not in names:
+        if live and names is not None and _fold_source(src) not in {_fold_source(n) for n in names}:
             awaiting.append({"rule_id": key, "source": src})
             continue
         if live:
@@ -1001,7 +1032,9 @@ def _gap_check(rep, file, rec, expected):
         if len(n) > TEXT_CAP or _hidden(n):
             rep.hard("D18", file, "a gap note is not a single printable line of at most 1000 characters")
         elif n not in GAP_TEXTS and not (n.startswith("names ") and " catalogue" in n) and not n.startswith(
-                ("stale:", "cut:")):
+                ("stale:", "cut:", "wrong type: ", "required field missing: ", "id not stated", "id is not a ",
+                 "a lone surrogate", "a value: ", "expect not in the known list", "library token not in",
+                 "rule names missing fixture ", "fixture names missing rule ")):
             rep.soft(file, f"a gap note in wording the design does not give: {_shown(n, 60)}", "D33")
     for text, shown in expected.items():
         if shown and text not in named and not full:
@@ -1174,7 +1207,7 @@ def _check_fixture(rep, fold, model, key):
     file, rec = fold.recs["fixture"][key]
     _generic(rep, "fixture", file, rec)
     _shape(rep, file, rec, {"schema": _isstr, "id": _isstr, "rule_id": _isstr, "expect": _isstr, "reason": _isstr,
-                            "event": lambda x: isinstance(x, dict), "defaults": _liststr,
+                            "event": lambda x: True, "defaults": _liststr,
                             "gap_notes": lambda x: _liststr(x, GAP_CAP), "created": _date, "content_hash": _hex})
     if "created" in rec and _isstr(rec["created"]) and not _date(rec["created"]):
         rep.hard("D23", file, "created is not YYYY-MM-DD")
@@ -1190,7 +1223,7 @@ def _check_fixture(rep, fold, model, key):
             for vkey in fold.by_id["rule"][rid].values():
                 got, _ = model.fixtures_of(fold.get("rule", vkey))
                 named = named or any(k == key for k, _ in got)
-            if not named:
+            if not named and model.is_live(key):
                 rep.soft(file, f"no version of {rid} lists this fixture in its fixtures", "D33")
     if "event" in rec:
         word, reason = validate_event(rec["event"])
@@ -1207,7 +1240,7 @@ def _check_fixture(rep, fold, model, key):
                                "shape is required to be detected (public content holds none)", "D60")
                 break
     _gap_check(rep, file, rec, {"fixture states no reason": _isstr(rec.get("reason")) and not rec["reason"].strip(),
-                                "fixture has no event": isinstance(rec.get("event"), dict) and not rec["event"]})
+                                "fixture has no event": rec.get("event") is None and "event" in rec})
     _defaults_check(rep, file, rec, {"expect: must_fire (default)": rec.get("expect") == "must_fire"})
 
 
@@ -1339,13 +1372,14 @@ def _cycles(rep, fold):
                     rep.soft(fold.recs[kind][top][0], f"replaces {_shown(t, 40)}, which is not stored: a gap", "D36")
 
 
-def check_folder(path, catalogues=(), sources=None, as_of=None):
+def check_folder(path, catalogues=(), sources=None, as_of=None, view=None):
     """Check a data folder: returns (problems, notes), each a sorted list of one-line texts. `catalogues` are
     library-catalogue/1 files (or parsed documents); with them a checked record is compared with its item. `sources` is
     a list or the path of a sources file: a rule is then checked for being awaiting-source. A folder that cannot be read
-    raises FolderUnreadable."""
+    raises FolderUnreadable. With `view` (a dict from each file's place inside the folder, `rules/det.x@1.json`, to its text) the
+    folder as it would be is checked instead of `path` (the hook that checks a write before it is kept)."""
     rep = _Report()
-    fold = _Folder(path, rep)
+    fold = _Folder(path, rep, view)
     model = _Model(fold)
     snaps = _snapshots(list(catalogues), rep)
     if as_of is not None and not _date(as_of):
@@ -1409,6 +1443,75 @@ def _dicts(value):
             stack.extend(cur)
 
 
+def _text_problems(add, document, path):
+    """D21, D34, D35 over every text of a document: no traceback, no control character, no path, clock time, user or host."""
+    where = [os.path.abspath(path), str(path), os.path.dirname(os.path.abspath(path)), os.getcwd(),
+             os.path.expanduser("~"), "/tmp"]
+    names = {x for x in (os.environ.get("USER"), os.environ.get("LOGNAME"), platform.node()) if x and len(x) >= 4}
+    for t in _strings(document):
+        if _hidden(t.replace("\n", " ").replace("\t", " ")):
+            add("D34 a text holds a control or format character")
+        if "Traceback (most recent call last)" in t:
+            add("D21 a traceback is in the answer")
+        if any(len(w) > 1 and w in t for w in where):
+            add("D35 a text names a path")
+        if _has_clock(t):
+            add("D35 a text names a clock time")
+        if any(_word_in(n, t) for n in names):
+            add("D35 a text names the user or the host")
+
+
+def _check_bare_document(document, path):
+    """`catalogue --json` and `describe --json` print a bare document, not an answer (contract part 3): the shared keys, each
+    item's state against the derived one (D11), the trust words (D15) and the text checks."""
+    problems = []
+    add = problems.append
+    kind = document["schema"]
+    if document.get("library") != "detect":
+        add("D29 library is not detect")
+    if not (_isstr(document.get("version")) and document["version"]):
+        add("D29 the document has no version")
+    if kind == "library-catalogue/1":
+        if not _hex(document.get("content_sha256")):
+            add("D29 the catalogue has no content_sha256")
+        items = document.get("items")
+        if not isinstance(items, list):
+            add("D29 the catalogue has no items list")
+            items = []
+        fold, model = _folder_and_model(path)
+        seen = set()
+        for item in items:
+            if not isinstance(item, dict) or not _isstr(item.get("id")):
+                add("D29 a catalogue item has no id")
+                continue
+            if item["id"] in seen:
+                add(f"D29 the catalogue holds {_shown(item['id'], 40)} twice")
+            seen.add(item["id"])
+            if not _hex(item.get("sha256")):
+                add(f"D29 the item {_shown(item['id'], 40)} has no sha256")
+            word = item.get("status")
+            if _isstr(word) and word in ("reviewed", "tested"):
+                add(f"D15 trust is shown as {word}, which no data file can make")
+            elif word is not None and word not in TRUST_WORDS:
+                add("D15 a trust word that is not one of skeleton, drafted, reviewed, tested")
+            state = item.get("state")
+            if _isstr(state) and state in ("approved", "rejected"):
+                add(f"D13 the reserved word `{state}` is shown as a state (only the -stated words are built)")
+            elif _isstr(state) and item["id"] in model.all_keys():
+                want = model.state(item["id"])
+                if want is not None and state != want:
+                    add(f"D11 {_shown(item['id'], 40)} is shown as {state}, derived {want}")
+    else:
+        vocab = document.get("vocab")
+        words = []
+        if isinstance(vocab, dict) and isinstance(vocab.get("status"), list):
+            words = [row.get("word") for row in vocab["status"] if isinstance(row, dict)]
+        if sorted(w for w in words if _isstr(w)) != sorted(TRUST_WORDS):
+            add("D15 describe does not list exactly the trust words skeleton, drafted, reviewed, tested")
+    _text_problems(add, document, path)
+    return sorted(set(problems))
+
+
 def check_answer(document, path, catalogues=(), sources=None, as_of=None):
     """Problems in one `library-answer/1` document (a parsed object or its JSON text) against the folder it was made from.
     A folder that cannot be read raises FolderUnreadable."""
@@ -1421,6 +1524,8 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
             return [f"D29 the answer is not JSON: {_shown(e, 80)}"]
     if not isinstance(document, dict):
         return ["D29 the answer is not an object"]
+    if document.get("schema") in ("library-catalogue/1", "library-describe/1"):
+        return _check_bare_document(document, path)
     for key, ok in (("schema", lambda x: x == "library-answer/1"), ("library", lambda x: _isstr(x) and bool(x)),
                     ("version", lambda x: _isstr(x) and bool(x)), ("command", lambda x: _isstr(x) and bool(x)),
                     ("ok", lambda x: isinstance(x, bool)), ("private", lambda x: isinstance(x, bool)),
@@ -1457,7 +1562,8 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
     results = {key: {r["key"]: r["status"] for r in model.rule(key)["rows"]} for key in fold.keys("rule")}
     stated = False
     for d in _dicts(document):
-        did = d.get("id") if _isstr(d.get("id")) else (d.get("rule_id") if _isstr(d.get("rule_id")) else None)
+        did = (d.get("id") if _isstr(d.get("id")) else d.get("rule_id") if _isstr(d.get("rule_id"))
+               else d.get("rule") if _isstr(d.get("rule")) else None)
         key = did if did in derived else live_of.get(did)
         key = key if key in derived else None
         for field in ("state", "status"):
@@ -1489,13 +1595,21 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
     if stated and not any("stated" in n for n in notes):
         add('D13 a stated decision is shown without the word "stated" in the notes')
     if document.get("command") == "test" and isinstance(data, dict):
-        rid = data.get("rule") if _isstr(data.get("rule")) else data.get("id")
-        key = rid if rid in results else live_of.get(rid)
-        key = key if key in results else None
-        shown = data.get("fixtures")
-        if key is None:
-            add("D73 a test answer names no stored rule")
+        # `test` answers: data.rules is a list of {rule, fixtures, results: [{fixture, result}]} (design 9.1); the older shape of
+        # one rule (data.rule or data.id, data.fixtures as a list or a map) is read too
+        shown_rules = []
+        if isinstance(data.get("rules"), list):
+            for row in data["rules"]:
+                if isinstance(row, dict):
+                    shown_rules.append((row.get("rule"), row.get("results")))
         else:
+            shown_rules.append((data.get("rule") if _isstr(data.get("rule")) else data.get("id"), data.get("fixtures")))
+        for rid, shown in shown_rules:
+            key = rid if rid in results else live_of.get(rid)
+            key = key if key in results else None
+            if key is None:
+                add("D73 a test answer names no stored rule")
+                continue
             rows = {}
             if isinstance(shown, dict):
                 rows = {k: (v.get("result", v.get("status")) if isinstance(v, dict) else v) for k, v in shown.items()}
@@ -1512,20 +1626,7 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
             for fid in results[key]:
                 if fid not in rows:
                     add(f"D73 fixture {fid} of the rule is not shown")
-    where = [os.path.abspath(path), str(path), os.path.dirname(os.path.abspath(path)), os.getcwd(),
-             os.path.expanduser("~"), "/tmp"]
-    names = {x for x in (os.environ.get("USER"), os.environ.get("LOGNAME"), platform.node()) if x and len(x) >= 4}
-    for t in _strings(document):
-        if _hidden(t.replace("\n", " ").replace("\t", " ")):
-            add("D34 a text holds a control or format character")
-        if "Traceback (most recent call last)" in t:
-            add("D21 a traceback is in the answer")
-        if any(len(w) > 1 and w in t for w in where):
-            add("D35 a text names a path")
-        if _has_clock(t):
-            add("D35 a text names a clock time")
-        if any(_word_in(n, t) for n in names):
-            add("D35 a text names the user or the host")
+    _text_problems(add, document, path)
     return sorted(set(problems))
 
 

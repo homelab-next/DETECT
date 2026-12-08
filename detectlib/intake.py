@@ -67,8 +67,8 @@ def _plain(value, found):
         return _text(value, found)
     if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
         return value.isoformat()
-    if isinstance(value, float) and not math.isfinite(value):
-        found.append("nan")
+    if isinstance(value, float):
+        found.append("nan" if not math.isfinite(value) else "float")      # a float has no canonical JSON (ruling K12): null
         return None
     return value
 
@@ -115,6 +115,8 @@ class Reading:
         f = {}
         if "nan" in changed:
             self.gaps.append(GAP_FIELD["nan"].format(f="a value"))
+        if "float" in changed:
+            self.gaps.append(GAP_FIELD["float"].format(f="a value"))
         if "surrogate" in changed:
             self.gaps.append("a lone surrogate, which no UTF-8 text can hold, was read as U+FFFD")
         self.ident = self.make_id()
@@ -236,8 +238,9 @@ class Reading:
             return default
         if type(self.doc[field]) is int:
             return self.doc[field]
-        self.gaps.append(GAP_FIELD["not_int"].format(f=field))
-        return None
+        self.gaps.append(GAP_FIELD["not_int"].format(f=field))      # read as absent: the default, with its row (ruling K11)
+        self.defaults.append(row)
+        return default
 
     def severity(self):
         given = self.text("severity")

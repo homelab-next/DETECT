@@ -53,9 +53,42 @@ def write(folder, name, value):
     return path
 
 
-def inproc(argv):
+def _option(argv, name):
+    argv = [str(a) for a in argv]
+    return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
+
+
+JUDGED = ("get", "list", "gaps", "catalogue", "test", "coverage", "covered", "correlation-check", "check", "add", "approve",
+          "reject", "request-close")
+
+
+def judged(argv, document):
+    """The checker's verdict on an answer: every `--json` answer a test gets goes through lint.check_answer, and a coverage
+    document through lint.check_coverage too, against the folder it was made from, so the library and the checker cannot
+    drift apart. The folder is the one --data names, else the shipped examples; a write without --data is a dry run and is not
+    judged; a read that used the private folder (--context) is not judged, the checker does not read the overlay."""
+    from detectlib import lint
+    argv = [str(a) for a in argv]
+    command = argv[0] if argv else ""
+    if command not in JUDGED or "--context" in argv:
+        return []
+    if command in ("add", "approve", "reject", "request-close") and "--data" not in argv:
+        return []
+    folder = _option(argv, "--data") or str(EXAMPLES)
+    as_of, sources = _option(argv, "--as-of"), _option(argv, "--sources")
+    cats = [a for i, a in enumerate(argv) if i and argv[i - 1] == "--catalogue"]
+    try:
+        problems = lint.check_answer(document, folder, cats, sources, as_of)
+        if command == "coverage" and document.get("ok") and not document.get("cut"):      # a cut document shows part of it
+            problems += lint.check_coverage(document["data"], folder, sources, as_of)
+    except (lint.FolderUnreadable, ValueError):
+        return []
+    return problems
+
+
+def inproc(argv, judge=True):
     """(exit code, the parsed answer, standard error) of a command run in this process (much faster than a fresh one). The
-    command is given --json."""
+    command is given --json; the answer is judged by the checker (`judge=False` for a folder a test has damaged on purpose)."""
     import io
     from unittest import mock
     from detectlib import cli
@@ -65,6 +98,9 @@ def inproc(argv):
     out.flush()
     raw = out.buffer.getvalue().decode("utf-8")
     document = json.loads(raw)
+    if judge and document.get("ok") is not None:
+        found = judged(argv, document)
+        assert not found, f"the checker judges the answer to {' '.join(map(str, argv[:2]))}: {found[:3]}"
     return code, document, err.getvalue()
 
 
@@ -85,7 +121,11 @@ def run(argv, env=None, cwd=None):
     return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
 
 
-def run_json(argv, **kw):
+def run_json(argv, judge=True, **kw):
     """(exit code, the parsed answer, standard error) of a fresh process of the command, given --json."""
     code, out, err = run([*argv, "--json"], **kw)
-    return code, json.loads(out), err
+    document = json.loads(out)
+    if judge and document.get("ok") is not None and document.get("schema") == "library-answer/1":
+        found = judged([str(a) for a in argv], document)
+        assert not found, f"the checker judges the answer to {' '.join(map(str, argv[:2]))}: {found[:3]}"
+    return code, document, err

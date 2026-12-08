@@ -10,9 +10,8 @@ from .support import REPO, tmp
 
 # the contract test is the family's file, copied unchanged; its own context manager removes what it makes
 FAMILY_FILES = ("test_contract.py",)
-SLICE = ("tests.test_store", "tests.test_state", "tests.test_cli_read", "tests.test_examples", "tests.test_intake",
-         "tests.test_intake_hostile", "tests.test_snapshot", "tests.test_decide", "tests.test_context", "tests.test_export",
-         "tests.test_mcp", "tests.test_scenarios")
+SLICE = ("tests.test_store_state", "tests.test_coverage", "tests.test_intake", "tests.test_decide", "tests.test_context",
+         "tests.test_cli_read", "tests.test_examples", "tests.test_mcp", "tests.test_scenarios", "tests.test_evaluate")
 
 
 class Hygiene(unittest.TestCase):

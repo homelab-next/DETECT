@@ -1,31 +1,31 @@
-"""The private overlay (design 10): the `goals/` folder of the private folder, read as HOSTILE data.
+"""The private overlay: the `detect/` folder of the private folder, read as HOSTILE data.
 
-The private folder is `--context DIR`, else the folder FAMILY_PRIVATE_DIR names. Only its `goals/` subfolder is read, and only:
+The private folder is `--context DIR`, else the folder FAMILY_PRIVATE_DIR names. Only its `detect/` subfolder is read, and only:
 
-    goals/catalogues/<token>.json   one library's `catalogue --json` snapshot (the command line's snapshot for a library wins)
-    goals/roles.toml                `[roles]` then `"Role" = ["Name", ...]`: which person holds which role (private)
+    detect/sources.toml             `sources = ["...", ...]`: the telemetry sources that are collected here
+    detect/catalogues/<token>.json  one library's `catalogue --json` snapshot (the command line's snapshot for a library wins)
+    detect/rules/, detect/fixtures/, detect/correlations/   private records, stored as in a data folder, merged as private
 
-When roles.toml is there, `--by` of `approve` and `reject` must be a holder of a role some stored authority lets approve that
-record's kind, else the decision is refused (exit 1). The overlay can only add caution (G26): it refuses names and never admits
-one that a file does not already allow; nothing in it sets a state, a trust word or a gate, and a holder is still only a claim
-written in a file. An answer that read the overlay is `private: true`. A link is never followed, a file larger than its limit
-is not read, a name that is not a plain token is left out, and what is wrong is a note that names the file inside `goals/` and
-never a path of the machine.
+The overlay can only add caution. The sources list moves a rule whose source is not in it to awaiting-source (and when
+`--sources` is given too, a rule must be in both). A private record is read as one more record and is marked private: a private
+fixture can make a public rule fail and never supplies a fixture kind the public rule lacks; nothing in the overlay sets a
+state, a trust word or a gate; a decision on a private record is written in the private folder, never here. An answer that read
+the overlay is `private: true`. A link is never followed, a file larger than its limit is not read, and what is wrong is a note
+that names the file inside `detect/` and never a path of the machine.
 """
 
 import os
 import re
 import tomllib
 
-from . import snapshot, text
+from . import snapshot, store, text
 from .files import Unreadable, read_file
-from .model import NOTE_CAP, SNAPSHOT_BYTES
+from .model import NOTE_CAP, SOURCES_CAP
 
 TOKEN = re.compile(r"[a-z][a-z0-9]{1,15}")
 FILES_CAP = 100
-ROLES_BYTES = 64 * 1024
-ROLES_CAP = 200
-NAME_CAP = 200
+SOURCES_BYTES = 64 * 1024
+PRIVATE_KINDS = ("rule", "fixture", "correlation")
 
 
 class Overlay:
@@ -34,24 +34,13 @@ class Overlay:
         self.notes, self.problem = [], False
         self.snapshots = []        # (token, Snapshot, the file's name) in the order of the names
         self.paths = []            # (the library's label, the file) of the same
-        self.roles = None          # None: no file, anyone may be named; else {folded role: frozenset of folded holder names}
+        self.sources = None        # None: no file; else the list of sources
+        self.base = None           # the detect/ folder when there is one
 
     def note(self, said):
         if len(self.notes) < NOTE_CAP:
             self.notes.append(said)
         self.problem = True
-
-    def roles_of(self, name, hid=False):
-        """The folded roles a name holds in roles.toml; none for a name that hid something. Only meaningful where roles is
-        not None."""
-        if self.roles is None or hid:
-            return set()
-        who = text.fold(name)
-        return {role for role, holders in self.roles.items() if who in holders}
-
-    def paths_not_in(self, snaps):
-        """The overlay's snapshot files for the libraries a Snapshots (from the command line) holds none for."""
-        return [path for label, path in self.paths if label not in snaps.labels]
 
     def add_snapshots(self, snaps):
         """Give a Snapshots the overlay's snapshots for the libraries the command line named none for (it wins)."""
@@ -69,6 +58,11 @@ class Overlay:
                 snaps.notes.append(f"context catalogues/{name}: {one.skipped} items not usable and left out")
                 snaps.problem = True
 
+    def merge_into(self, target):
+        """Read the private records into a Store, marked private. A key a public record holds too leaves both out, said."""
+        if self.base is not None:
+            store.read_into(target, self.base, private=True, kinds=PRIVATE_KINDS)
+
 
 def resolve(argument, environ):
     """The private folder to read: the argument, else FAMILY_PRIVATE_DIR, else None."""
@@ -81,7 +75,6 @@ def _name(value):
 
 
 def _folder(path):
-    """True when path is a real folder (a link is not followed)."""
     return os.path.isdir(path) and not os.path.islink(path)
 
 
@@ -94,12 +87,13 @@ def load(folder):
     if not os.path.isdir(folder):
         overlay.note("context: the private folder cannot be read, so nothing from it is used")
         return overlay
-    base = os.path.join(folder, "goals")
+    base = os.path.join(folder, "detect")
     if not _folder(base):
-        overlay.note("context: the private folder has no goals/ folder, so nothing from it is used")
+        overlay.note("context: the private folder has no detect/ folder, so nothing from it is used")
         return overlay
+    overlay.base = base
     _catalogues(overlay, os.path.join(base, "catalogues"))
-    _roles(overlay, os.path.join(base, "roles.toml"))
+    _sources(overlay, os.path.join(base, "sources.toml"))
     return overlay
 
 
@@ -107,29 +101,29 @@ def _catalogues(overlay, path):
     if not os.path.lexists(path):
         return
     if not _folder(path):
-        overlay.note("context: goals/catalogues is not a folder, so no snapshot is read")
+        overlay.note("context: detect/catalogues is not a folder, so no snapshot is read")
         return
     try:
         names = sorted(os.listdir(path))
     except OSError:
-        overlay.note("context: goals/catalogues cannot be read")
+        overlay.note("context: detect/catalogues cannot be read")
         return
     if len(names) > FILES_CAP:
-        overlay.note(f"cut: context: {len(names) - FILES_CAP} files of goals/catalogues were not read")
+        overlay.note(f"cut: context: {len(names) - FILES_CAP} files of detect/catalogues were not read")
     seen = {}
     for name in names[:FILES_CAP]:
         token = name[:-5] if name.endswith(".json") else None
         shown = _name(name)
         if token is None or not TOKEN.fullmatch(token):
-            overlay.note(f"context: goals/catalogues/{shown} is not <token>.json, so it is left out")
+            overlay.note(f"context: detect/catalogues/{shown} is not <token>.json, so it is left out")
             continue
         try:
             one = snapshot.read(os.path.join(path, name))
         except Unreadable as bad:
-            overlay.note(f"context: goals/catalogues/{shown} {bad}")
+            overlay.note(f"context: detect/catalogues/{shown} {bad}")
             continue
         if text.fold(one.library) != token:
-            overlay.note(f"context: goals/catalogues/{shown} is a snapshot of another library than its name says, so it is "
+            overlay.note(f"context: detect/catalogues/{shown} is a snapshot of another library than its name says, so it is "
                          "not used")
             continue
         seen[token] = (one, name)
@@ -137,36 +131,23 @@ def _catalogues(overlay, path):
     overlay.paths = [(text.fold(one.library), os.path.join(path, name)) for token, (one, name) in sorted(seen.items())]
 
 
-def _roles(overlay, path):
+def _sources(overlay, path):
     if not os.path.lexists(path):
         return
     try:
-        document = tomllib.loads(read_file(path, ROLES_BYTES).decode("utf-8"))
+        document = tomllib.loads(read_file(path, SOURCES_BYTES).decode("utf-8"))
     except (Unreadable, UnicodeDecodeError, tomllib.TOMLDecodeError, RecursionError):
-        overlay.roles = {}
-        overlay.note("context: goals/roles.toml cannot be read as TOML: no one may be named until it is fixed or removed")
+        overlay.sources = []
+        overlay.note("context: detect/sources.toml cannot be read as TOML: no source counts as collected until it is fixed or removed")
         return
-    table = document.get("roles")
-    if not isinstance(table, dict) or not all(isinstance(v, list) and all(isinstance(x, str) for x in v)
-                                              for v in table.values()):
-        overlay.roles = {}
-        overlay.note('context: goals/roles.toml holds no [roles] table of lists of names ("Role" = ["Name"]): no one may be '
-                     "named until it is fixed or removed")
+    items = document.get("sources")
+    if not isinstance(items, list) or not all(isinstance(i, str) for i in items):
+        overlay.sources = []
+        overlay.note('context: detect/sources.toml holds no sources = ["..."] list of texts: no source counts as collected '
+                     "until it is fixed or removed")
         return
-    roles = {}
-    for number, (role, holders) in enumerate(sorted(table.items())):
-        if number >= ROLES_CAP:
-            overlay.note(f"cut: context: {len(table) - ROLES_CAP} roles of goals/roles.toml were not read")
-            break
-        label = text.fold(role)
-        if not label:
-            continue
-        names = set()
-        for entry in holders[:ROLES_CAP]:
-            line, _ = text.one_line(entry, NAME_CAP)
-            if line:
-                names.add(text.fold(line))
-        if len(holders) > ROLES_CAP:
-            overlay.note(f"cut: context: {len(holders) - ROLES_CAP} names of a role of goals/roles.toml were not read")
-        roles[label] = roles.get(label, frozenset()) | frozenset(names)
-    overlay.roles = roles
+    found = list(dict.fromkeys(text.one_line(i, 200)[0] for i in items if text.one_line(i, 200)[0]))
+    if len(found) > SOURCES_CAP:
+        overlay.note(f"cut: context: {len(found) - SOURCES_CAP} sources of detect/sources.toml were not read")
+        found = found[:SOURCES_CAP]
+    overlay.sources = found

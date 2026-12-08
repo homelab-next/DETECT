@@ -35,6 +35,27 @@ class Hygiene(unittest.TestCase):
                             and re.match(r"(/tmp|/var/tmp)/", node.value)):
                         self.fail(f"{path.name}:{node.lineno} names a place under /tmp")
 
+    def test_no_test_deletes_anything_but_through_the_helper_and_never_by_a_wildcard(self):
+        """Read as code: a removal call (rmtree, remove, unlink, rmdir) only in the helper, and there only of a bare name."""
+        deleters = {"rmtree", "remove", "unlink", "rmdir", "removedirs"}
+        for path in sorted((REPO / "tests").glob("*.py")):
+            if path.name in FAMILY_FILES or path.name in ("test_tmp_hygiene.py", "make_examples.py"):
+                continue      # make_examples replaces the shipped folder, which is not a temporary one
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            with self.subTest(path.name):
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Call):
+                        fn = node.func
+                        name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
+                        owner = fn.value.id if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) else ""
+                        if name == "remove" and owner not in ("os", "shutil"):
+                            continue      # a list's own remove
+                        if name in deleters:
+                            self.assertEqual(path.name, "support.py", f"{path.name}:{node.lineno} removes something itself")
+                            self.assertIsInstance(node.args[0], ast.Name)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                        self.assertNotIn("rm -rf", node.value)
+
     def test_a_slice_of_the_suite_leaves_the_temporary_folder_empty(self):
         work = tmp(self)
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(REPO), "TMPDIR": str(work)}

@@ -72,10 +72,9 @@ class Independent(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.decode().strip(), "[]", "importing the checker pulled in the library")
 
-    def test_the_package_init_is_a_docstring_only(self):
+    def test_the_package_init_imports_nothing_the_checker_needs(self):
         tree = ast.parse((REPO / "detectlib" / "__init__.py").read_text(encoding="utf-8"))
-        self.assertEqual(len(tree.body), 1)
-        self.assertIsInstance(tree.body[0], ast.Expr)
+        self.assertEqual(imported_roots(tree), [], "the package init imports nothing: importing the checker must not run the library")
 
     def test_every_public_name_the_task_names_exists(self):
         from detectlib import lint
@@ -85,47 +84,7 @@ class Independent(unittest.TestCase):
 
 
 class TempFolderGuard(unittest.TestCase):
-    """Temporary folders only through lintdata.tmp, which registers the removal of that exact path; no test deletes by a
-    wildcard, a glob or a name in a shared folder."""
-    MAKERS = ("mkdtemp", "mktemp", "TemporaryDirectory", "NamedTemporaryFile", "mkstemp", "gettempdir")
-    DELETERS = ("rmtree", "remove", "unlink", "rmdir", "removedirs")
-
-    def test_only_lintdata_makes_a_temp_folder(self):
-        for path in sorted(TESTS.glob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    fn = node.func
-                    name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-                    if name in self.MAKERS:
-                        self.assertEqual(path.name, "lintdata.py", f"{path.name} makes a temp folder itself")
-
-    def test_lintdata_registers_cleanup_by_exact_path(self):
-        tree = ast.parse((TESTS / "lintdata.py").read_text(encoding="utf-8"))
-        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "tmp")
-        calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
-        names = [getattr(c.func, "attr", getattr(c.func, "id", "")) for c in calls]
-        self.assertIn("addCleanup", names)
-        cleanup = next(c for c in calls if getattr(c.func, "attr", "") == "addCleanup")
-        self.assertEqual(ast.unparse(cleanup.args[0]), "shutil.rmtree")
-        self.assertEqual(ast.unparse(cleanup.args[1]), "path")
-
-    def test_no_test_deletes_by_a_glob_or_a_wildcard(self):
-        for path in sorted(TESTS.glob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            if path.name == "test_lint_independent.py":
-                continue
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    fn = node.func
-                    name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-                    owner = fn.value.id if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) else ""
-                    if name in self.DELETERS and (owner in ("os", "shutil") or isinstance(fn, ast.Name)):
-                        self.assertEqual(path.name, "lintdata.py")
-                        self.assertEqual(ast.unparse(node.args[0]) if node.args else "", "path")
-            text = path.read_text(encoding="utf-8")
-            self.assertNotIn("rm -rf", text)
-            self.assertNotIn("glob(", text.replace("TESTS.glob(", "").replace("test_lint_independent", ""))
+    """The one strict guard that reads code over the temporary folders is tests/test_tmp_hygiene.py."""
 
     def test_no_test_reads_or_writes_the_home_folder(self):
         for path in sorted(TESTS.glob("*.py")):

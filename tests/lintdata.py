@@ -9,17 +9,12 @@ a test makes a temporary folder: it registers the removal of that exact path."""
 import copy
 import hashlib
 import json
-import os
-import shutil
-import tempfile
 
 
 def tmp(test):
-    """A new, empty temporary folder for one test; removed by its exact path when the test ends."""
-    base = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) else None
-    path = tempfile.mkdtemp(prefix="detect-lint-", dir=base)
-    test.addCleanup(shutil.rmtree, path)
-    return path
+    """A new, empty temporary folder for one test: the suite's one helper (tests/support.py) makes it and removes that exact path."""
+    from .support import tmp as make
+    return str(make(test))
 
 
 def canon(value):

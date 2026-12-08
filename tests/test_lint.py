@@ -795,7 +795,7 @@ class AnswerChecks(Base):
 
     def test_d35_a_path_a_user_a_clock_time(self):
         folder = self.folder()
-        for text in (folder, self.work, "/tmp/x", os.path.expanduser("~") + "/y"):
+        for text in (folder, self.work, "/srv/x", os.path.expanduser("~") + "/y"):
             doc = self.envelope(notes=[f"read {text}"])
             self.assertTrue(any(p.startswith("D35") for p in lint.check_answer(doc, folder)), text)
         for text in ("at 12:30", "run 2026-03-01T10:20:30Z"):

@@ -7,13 +7,14 @@ test them, and it says what is covered. **Coverage counts only rules whose examp
 works on real telemetry.** `approved-stated` is a claim written in a file by someone who typed a name: it is not an authenticated
 decision and nothing is done because of it.
 
-**Status: usable for exercises only. It has not been reviewed by a person.** Stages A and B of the design (`docs/design.md`) are
-built: the five records (rule, fixture, correlation definition, request, decision), a small portable rule logic with a pure
+**Status: usable for exercises only. It has not been reviewed by a person. Coverage is not proof that a detection works on real
+telemetry.** Stages A and B of the design (`docs/design.md`) are built: the five records (rule, fixture, correlation definition, request, decision), a small portable rule logic with a pure
 reference evaluator, `add` from TOML or JSON read as hostile input, `approve`, `reject` and `request-close` as stated claims, the
-derived `detect-coverage/1`, reference checks against catalogue snapshots, the private overlay and the read-only MCP server. Not
-built: compiling rules for an engine, importing another rule format, evaluating correlations over events, regular expressions or
-wildcards, authenticated decisions (the host's work, so `approved` and `rejected` do not exist yet), and the independent checker
-(written elsewhere: `detectlib/checkhook.py` is where it plugs in and returns nothing until then).
+derived `detect-coverage/1`, reference checks against catalogue snapshots, the private overlay, the read-only MCP server and the
+independent checker (`detectlib/lint.py`, written apart from the library with its own evaluator: every write is checked by it before
+it is kept, and `detect check` runs it). Not built: compiling rules for an engine, importing another rule format, evaluating
+correlations over events, regular expressions or wildcards, and authenticated decisions (the host's work, so `approved` and
+`rejected` do not exist yet).
 
 DETECT is the content library for detection engineering in the family. No network contact, no credentials, no change to any
 system: a person or an executor installs rules elsewhere. Python 3.11 or later, standard library only. Package `detectlib`,
@@ -45,6 +46,9 @@ detect covered T1071 --sources detectlib/data/inputs/sources-example.json
 detect covered T9999   # kept as text: no rule targets it
 detect correlation-check corr.example-process-and-login
 detect correlation-check corr.example-broken
+detect check   # exit 3: the checker's notes about the invented examples (a broken correlation, an invalid rule, an over-limit one)
+detect check --sources detectlib/data/inputs/sources-example.json --as-of 2026-06-01 --json   # exit 3
+python3 -m detectlib.lint --data detectlib/data/examples   # the checker alone: it imports nothing of the library
 detect catalogue --json
 detect template rule
 detect add rule detectlib/data/inputs/rule-process-spawn.toml --catalogue detectlib/data/catalogues/hunt-example.json --date 2026-01-02   # a dry run: nothing is written without --data
@@ -93,13 +97,15 @@ are stored whole, never evaluated and never counted. Nothing is ever truncated t
 
 ## Coverage
 
-A rule COUNTS only when it is live, its logic is valid, it has at least one `must_fire` and one `must_not_fire` example event, and every
+A rule COUNTS only when it is live, its logic is valid, it has at least one `must_fire` and one `must_not_fire` example event, every
 one of them gives the definite result it expects (`true` for `must_fire`, `false` for `must_not_fire`; an `unknown` is `inconclusive`
-and does not count). Every rule that does not count is listed under `uncounted` with its exact reason. An `evasion` example that does
+and does not count) AND it is `approved-stated`: approval is needed to count, and the approval is a claim written in a file by someone
+who typed a name. Every rule that does not count, a passing one that nobody has approved (`not approved`) and a superseded version
+(`superseded by det.x@2`) included, is listed under `uncounted` with its exact reason. An `evasion` example that does
 not fire is an `evasion_gap` and changes nothing else. A rule whose telemetry source is not in the sources list (`--sources FILE`, or the
 private folder's list) is `awaiting-source`: listed apart, never counted. Tags alone never count. `detect covered T` answers "is
-technique T covered": the counted rules, or the exact reason there are none; a technique that is not known is kept as text. Decisions
-do not change what counts. Passing example events are not `tested`: that word waits for an authenticated record of a run against real
+technique T covered": the counted (approved) rules, or the exact reason there are none; a technique that is not known is kept as text.
+A decision never makes a failing rule count. Passing example events are not `tested`: that word waits for an authenticated record of a run against real
 telemetry.
 
 ## Add
@@ -109,15 +115,18 @@ telemetry.
 the kind's, too large, a link, nested deeper than 200 levels, not there); every other fault is a gap note or a default stored on the record
 (`gap_notes`, `defaults`). At most 100 files are read; every cut is counted (exit 3). A reference `<token>:<id>` in a rule's triage
 pointers is checked against `--catalogue` snapshots (`library-catalogue/1` files): one exact match is `references_checked`, none or
-several is a gap, no snapshot is a `defaults` row. Every real write is first offered to the checker hook with the folder as it
-would be (`detectlib/checkhook.py`).
+several is a gap, no snapshot is a `defaults` row. Every real write is first checked by the independent checker with the folder as it
+would be (`detectlib/checkhook.py`): a hard problem the write would add refuses it (exit 1, the checker's reasons, nothing written); a
+folder that is already damaged can still be written to, and `detect check` says what is wrong with it. A number that is not a whole
+number is stored as null with a gap note: a stored record holds no float.
 
 ## Private overlay, MCP, scenarios
 
 See `docs/context.md` for the overlay (`detect/sources.toml`, private records, snapshots: added caution only; an answer that used it
 is `private: true`). The MCP server (`python3 -m detectlib.mcp [--data DIR]`) has seven read-only tools (`detect_describe`, `detect_get`,
 `detect_list`, `detect_find`, `detect_gaps`, `detect_coverage`, `detect_covered`); none records anything or takes a person's name; at
-most 600 calls a minute. `detect scenarios` runs the invented end-to-end scenarios; `docs/testing.md` says how the suite is built.
+most 600 calls a minute. `detect scenarios` runs the invented end-to-end scenarios and, for each, ten or more deliberate breaks of the stored folder and of the
+printed coverage document that the checker must refuse; `docs/testing.md` says how the suite is built.
 
 ## Documents
 

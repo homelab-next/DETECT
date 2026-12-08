@@ -185,6 +185,11 @@ or is not checkable by this checker, with the reason. A line may have two kinds.
 | D73 | coverage document and answer | a counted rule's every fixture recomputes with the checker's evaluator; a test answer's per-fixture results are compared |
 | D74 | coverage document | a counted technique whose rules are only uncounted or awaiting-source is hard |
 | D75 | not checkable | a record cannot show that a text was cut before it was stored; only the over-limit status (D67) is seen |
+| D76 | coverage document | a counted rule needs a stated approval standing (K3); `not approved` is derived and compared |
+| D77 | coverage document | a superseded version is never counted and is listed `superseded by <key>` (K4) |
+| D78 | records | a stored `status` or `closed_by` on a request is a computed field (hard, D10) |
+| D79 | records | a float anywhere in a stored record is hard (D06) |
+| D80 | not checkable by the checker alone | the two evaluators and validators agree: `tests/test_two_evaluators.py` |
 
 Beside the invariants, the checker raises: `FILE` (a file that cannot be read, a link, a file over 1 MiB, a key twice in one
 JSON object), `SCHEMA` (a wrong schema word or a field of the wrong type) and `NOTE` lines (unknown keys, odd things, gaps).

@@ -1407,7 +1407,8 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
     stated = False
     for d in _dicts(document):
         did = d.get("id") if _isstr(d.get("id")) else (d.get("rule_id") if _isstr(d.get("rule_id")) else None)
-        key = did if did in derived else live_of.get(did) if did in live_of else None
+        key = did if did in derived else live_of.get(did)
+        key = key if key in derived else None
         for field in ("state", "status"):
             val = d.get(field)
             if not _isstr(val):
@@ -1439,6 +1440,7 @@ def check_answer(document, path, catalogues=(), sources=None, as_of=None):
     if document.get("command") == "test" and isinstance(data, dict):
         rid = data.get("rule") if _isstr(data.get("rule")) else data.get("id")
         key = rid if rid in results else live_of.get(rid)
+        key = key if key in results else None
         shown = data.get("fixtures")
         if key is None:
             add("D73 a test answer names no stored rule")

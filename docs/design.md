@@ -936,6 +936,41 @@ behind. No test reads from or writes to the user's home folder.
 - Regular expressions and wildcards in rule logic.
 - Fetching a library's catalogue: these slices only read snapshot files a person or the host supplies.
 
+## Family rulings that hold here
+
+These were settled while the sibling libraries were built and reconciled. They hold in this design wherever it is silent,
+and they override it where it says otherwise.
+
+1. **One hash rule.** A record's `content_hash` is the SHA-256 of the canonical JSON (keys sorted, separators `,` and `:`,
+   UTF-8, no floating-point number) of every key the record's schema defines EXCEPT `content_hash`. A decision binds to the
+   SHA-256 of the canonical JSON of every key the schema defines, `content_hash` included. A key the schema does not
+   define changes neither hash and is reported as a note. No other definition is accepted by the checker.
+2. **One-line text.** Before a text is stored: NFKC, format characters removed, white space (tab and newline included)
+   folded to one space, other control characters removed, stripped, cut at its cap with a note. A stored one-line text that
+   holds a tab, a newline, a control or a format character is a hard problem. A body file is multi-line: it is checked for
+   size, encoding, its hash, and control or format characters other than newline.
+3. **A text that imitates the placeholder** `[withheld: ...]` is itself withheld as `obscured`.
+4. **A reference to a record that is not stored is a gap,** stated with exact wording, and the record is still stored. Only a
+   cycle (in `replaces` or any parent chain) and a decision naming a record that is not stored are hard problems.
+5. **An unknown word of a vocabulary is kept with the stated default and a note.** It is never a hard problem and never a
+   refusal. A missing optional key reads as its default with no note.
+6. **Gap notes and defaults are stored** on the record as optional `gap_notes` and `defaults` lists, so a reader of the
+   record sees why something is unchecked or defaulted. Absent reads as empty.
+7. **Nothing reads a clock.** A writing command takes `--date`; a read that judges dates takes `--as-of`; without `--as-of`
+   nothing is judged against a date and the answer says so in `notes`.
+8. **Without `--data` a writing command is a dry run** over the shipped invented examples: it prints what it would store and
+   writes nothing. With `--data` the folder must already exist.
+9. **Every write is checked before it is kept.** The independent checker runs over the folder as it would be; a hard problem
+   the write would add refuses it (exit 1, the reasons shown, nothing written). A folder that is already damaged can still
+   be written to. Records are written once, atomically, and never overwritten.
+10. **Exit codes of a read.** 0 when whole; 3 when something is left out, cut, stale or the folder is damaged; a list of
+    gaps alone is exit 0. A person's bad argument is exit 2. A cut note makes the answer `cut: true` and is counted.
+11. **A stated decision is always shown with the word "stated"** and the sentence that it is a claim written in a file. A
+    winning decision is the non-stale one with the later `date`, then the higher DEC number.
+12. **The shipped examples are made by running the library** and compared byte for byte in a test; the scenarios' deliberate
+    breaks are refused by the independent checker, which is the oracle of the fuzz.
+13. **Sample addresses are in the documentation ranges only,** in tests as much as in data.
+
 ## Questions for the owner
 
 Each question states the default used unless told otherwise.

@@ -20,7 +20,7 @@ WORDS = {"true": True, "false": False, "unknown": None}
 
 PATHS = ["a", "a.b", "a.b.c", "user.name", "n", "n.m", "tags", "x.y.z", "Mixed.Case", "p.q"]
 TEXTS = ["Alpha", "alpha", "ALPHA", " alpha ", "al\tpha", "alpha\n", "Ａlpha", "­alpha", "café", "café",
-         "İ", "i̇", "ẞ", "ss", "", "x", "5", "True", "ab", "abab", "xalphax", "a" * 30, "K", "k"]
+         "İ", "i̇", "ẞ", "ss", "", "x", "5", "True", "ab", "abab", "xalphax", "a" * 30, "K", "k", "a  b", "A B", " "]
 INTS = [0, 1, -1, 2, 5, 100, 2 ** 40, -(2 ** 40)]
 ODD = [None, True, False, 1.5, [], ["alpha"], [1, 2], {}, {"k": 1}, [[1]]]
 OPS = ["equals", "contains", "startswith", "endswith", "in", "exists", "gte", "lte"]

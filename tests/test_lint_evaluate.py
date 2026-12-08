@@ -201,7 +201,7 @@ class CaseRule(unittest.TestCase):
     def test_case_true_is_exact(self):
         self.assertIs(run(c("equals", "f", "ABC", case=True), {"f": "abc"})["result"], F)
         self.assertIs(run(c("equals", "f", "abc", case=True), {"f": "abc"})["result"], T)
-        self.assertIs(run(c("contains", "f", "BC", case=True), {"f": "aBc"})["result"], T)
+        self.assertIs(run(c("contains", "f", "Bc", case=True), {"f": "aBc"})["result"], T)
         self.assertIs(run(c("contains", "f", "bc", case=True), {"f": "aBc"})["result"], F)
         self.assertIs(run(c("startswith", "f", "AB", case=True), {"f": "abc"})["result"], F)
         self.assertIs(run(c("endswith", "f", "BC", case=True), {"f": "abc"})["result"], F)

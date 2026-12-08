@@ -16,6 +16,9 @@ run = ["get", "det.example-process-spawn@1"]
 exit = 3
 says = ["stale: the decision was written against a different version of the record"]
 
+[expect]
+hard = ["D06", "D39"]      # the hand edit is meant to break the hash: the checker must say so
+
 [expect.states]
 "det.example-process-spawn@1" = "draft"
 

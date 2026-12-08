@@ -4,7 +4,10 @@ Each folder under data/scenarios/ holds `scenario.toml` and the input files its 
 scenario's folder). A step is `run = [...]` (a command, given --json and --data a temporary folder) with the `exit` it must
 give and `says` (texts the answer must hold), or `edit = {file, old, new}` (a change by hand to a stored file, the only way a
 record is ever changed). At the end the states `list` shows must equal `[expect.states]`, the standings `[expect.standing]`, and
-the wordings `[expect] gaps` must all be in what `gaps` says (against `as_of`, when the scenario names one). Nothing here reads
+the wordings `[expect] gaps` must all be in what `gaps` says (against `as_of`, when the scenario names one). The folder the steps
+left is judged by the independent checker (no hard problem, every answer and the coverage document pass it) and then every
+deliberate break of a copy, of the folder and of the printed coverage document (detectlib/breaks.py), must be refused by it: at
+least `[expect] breaks` of them (10 when it does not say) must apply to the folder. Nothing here reads
 a clock or the network; the temporary folder is removed by its exact path.
 """
 
@@ -16,7 +19,7 @@ import shutil
 import tempfile
 import tomllib
 
-from . import contract
+from . import breaks, contract, lint
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 ROOT = os.path.join(DATA, "scenarios")
@@ -80,6 +83,8 @@ def run_one(name):
                 if said not in whole and json.dumps(said)[1:-1] not in whole:
                     problems.append(f"{label}: the answer does not say: {said}")
         expect = spec.get("expect", {})
+        more, made = _checked(data, spec, work)
+        problems += more
         code, listed = command(["list", "--json", "--data", data])
         rows = {row["id"]: row for row in (listed or {}).get("data", {}).get("items", [])}
         for ident, want in sorted(expect.get("states", {}).items()):
@@ -100,7 +105,60 @@ def run_one(name):
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return {"name": name, "title": spec.get("title", ""), "steps": len(spec["step"]), "problems": problems,
-            "ok": not problems}
+            "breaks": made, "ok": not problems}
+
+
+def _checked(data, spec, work):
+    """The folder the steps left, judged by the independent checker, then every deliberate break refused: -> (problems, how many
+    breaks applied)."""
+    out = []
+    expect = spec.get("expect", {})
+    as_of = expect.get("as_of")
+    sources = os.path.join(DATA, "inputs", expect["sources"]) if expect.get("sources") else None
+    found, _ = lint.check_folder(data, sources=sources, as_of=as_of)
+    meant = expect.get("hard", [])      # codes of the problems a hand edit in the steps is MEANT to cause
+    out += [f"the checker reports a problem in the stored folder: {p}" for p in found if p.split(" ", 1)[0] not in meant]
+    out += [f"the checker does not refuse the hand edit: expected {code}" for code in meant
+            if not any(p.split(" ", 1)[0] == code for p in found)]
+    extra = (["--as-of", as_of] if as_of else []) + (["--sources", sources] if sources else [])
+    for argv in (["list"], ["gaps"], ["test"], ["coverage", *extra], ["covered", "T1000"], ["catalogue"]):
+        code, document = command([*argv, "--json", "--data", data])
+        if document is not None and document.get("ok") is not None:
+            out += [f"the checker judges {argv[0]}: {p}" for p in lint.check_answer(document, data, (), sources, as_of)]
+            if argv[0] == "coverage" and document.get("ok"):
+                out += [f"the checker judges the coverage document: {p}"
+                        for p in lint.check_coverage(document["data"], data, sources, as_of)]
+    made = 0
+    for name in breaks.names():
+        copy = os.path.join(work, "break")
+        shutil.copytree(data, copy)
+        try:
+            codes = breaks.apply(copy, name)
+            if codes is None or any(code in meant for code in codes):      # a break the hand edit already makes is not told apart
+                continue
+            made += 1
+            refused, problems = breaks.refused(copy, codes, base=found)
+            if not refused:
+                out.append(f"the break `{name}` is not refused by the checker (expected {'/'.join(codes)}; it said: "
+                           f"{'; '.join(problems[:2]) or 'nothing'})")
+        finally:
+            shutil.rmtree(copy, ignore_errors=True)
+    code, document = command(["coverage", *extra, "--json", "--data", data])
+    shown = document["data"] if document is not None and document.get("ok") and not document.get("cut") else None
+    base = lint.check_coverage(shown, data, sources, as_of) if shown is not None else []
+    for name in breaks.coverage_names() if shown is not None else ():
+        done = breaks.apply_coverage(shown, data, name, sources, as_of)
+        if done is None:
+            continue
+        made += 1
+        refused, problems = breaks.coverage_refused(done[0], data, done[1], sources, as_of, base)
+        if not refused:
+            out.append(f"the coverage break `{name}` is not refused by the checker (expected {'/'.join(done[1])}; it said: "
+                       f"{'; '.join(problems[:2]) or 'nothing'})")
+    least = expect.get("breaks", 10)
+    if made < least:
+        out.append(f"only {made} deliberate breaks apply to this folder, at least {least} are wanted")
+    return out, made
 
 
 def run_all(only=None):
@@ -115,8 +173,8 @@ def answer(results, private=False):
         document = contract.failure("scenarios", "rejected", f"{len(failed)} of {len(results)} scenarios failed",
                                     problems=problems, private=private)
         return document, contract.exit_of(document)
-    rows = [{"name": r["name"], "title": r["title"], "steps": r["steps"]} for r in results]
+    rows = [{"name": r["name"], "title": r["title"], "steps": r["steps"], "breaks": r["breaks"]} for r in results]
     data = {"scenarios": rows, "total": len(rows), "failed": 0, "more": 0,
-            "text": "\n".join(f"{r['name']}  steps {r['steps']}" for r in results)}
+            "text": "\n".join(f"{r['name']}  steps {r['steps']}  breaks refused {r['breaks']}" for r in results)}
     document = contract.answer("scenarios", data, private=private)
     return document, contract.exit_of(document)

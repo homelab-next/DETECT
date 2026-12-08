@@ -24,7 +24,7 @@ import json
 from . import checkhook, contract, snapshot, text, write
 from .canon import dumps, sha256
 from .files import Unreadable, read_file
-from .model import (ATTACK_CAP, CORR_RULES_CAP, CORR_SCORES_CAP, DEFAULT_ROWS, DEFAULT_SEVERITY, EXPECTS, FIXTURE_NAMES_CAP, GAP,
+from .model import (ATTACK_CAP, CORR_RULES_CAP, CORR_SCORES_CAP, DEFAULT_ROWS, DEFAULT_SEVERITY, EXPECTS, FILE_BYTES, FIXTURE_NAMES_CAP, GAP,
                     GAP_FIELD, GAP_NOTES_CAP, INPUT_KEYS, INTAKE_FILES_CAP, KINDS, NEST_CAP, NOTE_CAP, ROWS_CAP,
                     SEVERITIES, TELEMETRY_FIELDS_CAP, TEXT_CAP, VERSIONED)
 
@@ -442,6 +442,9 @@ def run(library, root, kind, files, date, snaps):
         try:
             document, changed = parse(read_file(path), kind)
             reading = Reading(kind, document, _name_key(path), snaps, changed)
+            if len(dumps(build(reading, reading.ident or "x", 1, date)).encode("utf-8")) > FILE_BYTES - 1000:
+                # the stored form spells every non-ASCII character as an escape and adds the notes: it can be larger than the file
+                raise Unreadable("the record as it would be stored is larger than 1 MiB")
         except Unreadable as bad:
             row.update(result="unreadable", reason=str(bad))
             notes.append(f"file {position} ({name}): {bad}")

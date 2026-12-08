@@ -10,6 +10,7 @@ counted rule is recomputed here from the stored files with the evaluator and the
 import collections
 import json
 import os
+import re
 import sys
 import time
 import unittest
@@ -95,7 +96,8 @@ def expected_counted(root, sources):
             continue
         fire = [res for e, res in results if e == "must_fire"]
         quiet = [res for e, res in results if e == "must_not_fire"]
-        if fire and quiet and all(x == "true" for x in fire) and all(x == "false" for x in quiet):
+        shaped = [t for t in r["attack"] if isinstance(t, str) and re.fullmatch(r"T[0-9]{4}(\.[0-9]{3})?", t.strip().upper())]
+        if shaped and fire and quiet and all(x == "true" for x in fire) and all(x == "false" for x in quiet):
             out.add(f"{r['id']}@{r['version']}")
     return out
 

@@ -27,3 +27,6 @@ says = ["det.example-dns-source@1", "name resolution"]
 run = ["covered", "T1071", "--sources", "@@sources-example.json"]
 exit = 0
 says = ["awaiting-source"]
+
+[expect]
+sources = "sources-example.json"

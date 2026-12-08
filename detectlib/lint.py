@@ -876,6 +876,11 @@ def _read_sources(sources):
     return named[:200], None
 
 
+def _tag(tag):
+    """A tag as coverage reads it (ruling K16): the one-line reading, upper-cased."""
+    return fold_line(tag, 100).upper() if _isstr(tag) else ""
+
+
 def _fold_source(text):
     """Ruling K13: a source is matched by the one-line reading of its words with case folded (family ruling: words)."""
     return fold_line(text, 10 ** 9).lower() if _isstr(text) else ""
@@ -894,7 +899,7 @@ def _why_uncounted(model, key, facts):
     if key in model.superseded:
         return "superseded by " + ", ".join(model.replaced_by.get(key, ["another record"]))
     if facts["uncounted"]:
-        return facts["uncounted"]
+        return fold_line(facts["uncounted"], TEXT_CAP)       # shown as one line, as every text is (family ruling 2)
     if model.state(key) != "approved-stated":
         return "not approved"
     return None
@@ -924,7 +929,7 @@ def derive_coverage(path, sources=None, as_of=None):
         if why:
             uncounted.append({"rule_id": key, "reason": why})
             continue
-        for tag in rec.get("attack") if isinstance(rec.get("attack"), list) else []:
+        for tag in sorted({_tag(t) for t in rec.get("attack") if True} if isinstance(rec.get("attack"), list) else ()):
             if attack_kind(tag) == "technique":
                 counted.setdefault(tag, [])
                 if key not in counted[tag]:
@@ -1691,7 +1696,7 @@ def check_coverage(document, path, sources=None, as_of=None):
                 add(f"D73 counted rule {r} does not count: {facts['uncounted']}")
             elif model.state(r) != "approved-stated":
                 add(f"D76 counted rule {r} has no stated approval standing (it is {model.state(r)}): approval is needed to count")
-            tags = hit[1].get("attack") if isinstance(hit[1].get("attack"), list) else []
+            tags = [_tag(t) for t in hit[1].get("attack")] if isinstance(hit[1].get("attack"), list) else []
             if row["technique"] not in tags:
                 add(f"D54 technique {_shown(row['technique'], 20)} is counted from {r}, which does not tag it")
             elif attack_kind(row["technique"]) != "technique":
@@ -1718,7 +1723,8 @@ def check_coverage(document, path, sources=None, as_of=None):
             add(f"D50 rule {rid} is listed uncounted, but it counts")
         elif rid not in want_uncounted:
             add(f"D50 rule {_shown(rid, 40)} is listed uncounted, but it is not a stored rule that is uncounted")
-        elif _isstr(reason) and reason != want_uncounted[rid]:
+        elif _isstr(reason) and reason != want_uncounted[rid] and not (
+                reason.startswith("[withheld: ") and reason.endswith("]")):      # the danger screen's rows are not read (D20)
             add(f"D51 rule {rid} is uncounted for `{want_uncounted[rid]}`, the document says `{_shown(reason, 60)}`")
     for rid in want_uncounted:
         if rid not in seen:

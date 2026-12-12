@@ -39,7 +39,8 @@ design override the rest of it.
    met decides, so a rule with an empty node before a node over a limit is `invalid`, the other way round `over-limit`. Over the
    grammar of R3, built cautiously as invalid: a key a node does not take (a typo like `feild`), an empty field name, `exists` with a
    value, a `case` that is not true or false, a condition with no `value` where one is needed, `in` with an entry that is not a text
-   or an integer (a float, a boolean, a list, null). An empty `in` list is valid (it is false for any definite field). Mixed text and
+   or an integer (a float, a boolean, a list, null), a `contains`, `startswith` or `endswith` value that reads as nothing (empty,
+   white space or invisible characters only: it would be found in every text). An empty `in` list is valid (it is false for any definite field). Mixed text and
    integer entries in one `in` list are valid. No `logic` at all (absent or an empty table) is `invalid` with the reason `no condition
    at all` (the uncounted reason is `rule has no logic`).
 8. **The one-line reading in comparisons.** Case-insensitive comparison is simple lower-casing of the one-line reading of both sides

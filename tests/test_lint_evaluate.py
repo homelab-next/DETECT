@@ -129,7 +129,7 @@ class Operators(unittest.TestCase):
     def test_contains(self):
         self.table(c("contains", "f", "B"), self.unknown_but(text=T))
         self.table(c("contains", "f", "z"), self.unknown_but(text=F))
-        self.table(c("contains", "f", ""), self.unknown_but(text=T))
+        # a blank value is found in every text, so it is not a valid value at all (see Validity)
 
     def test_startswith_and_endswith(self):
         self.table(c("startswith", "f", "AB"), self.unknown_but(text=T))
@@ -278,6 +278,15 @@ class Validity(unittest.TestCase):
     def test_a_good_tree_is_valid_with_an_empty_reason(self):
         self.assertEqual(lint.validate_logic(c("exists", "f")), ("valid", ""))
         self.valid({"op": "not", "child": c("equals", "f", 1)})
+
+    def test_a_blank_text_for_a_text_operator_is_invalid(self):
+        for op in ("contains", "startswith", "endswith"):
+            for blank in ("", "  ", "\t\n", "\u200b"):
+                with self.subTest(op=op, blank=blank):
+                    self.assertEqual(lint.validate_logic(c(op, "f", blank))[0], "invalid")
+                    self.assertEqual(lint.validate_logic(c(op, "f", blank, case=True))[0], "invalid")
+            self.assertEqual(lint.validate_logic(c(op, "f", " a "))[0], "valid")
+        self.assertEqual(lint.validate_logic(c("equals", "f", ""))[0], "valid")   # equals "" matches only an empty text
 
     def test_every_operator_with_its_value_is_valid(self):
         for node in (c("equals", "f", "a"), c("equals", "f", 3), c("contains", "f", "a"), c("startswith", "f", "a"),

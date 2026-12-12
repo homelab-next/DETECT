@@ -242,6 +242,8 @@ def _value_problems(op, node, path):
         return f"equals takes a text or an integer at {path}", None
     if op != "equals" and not _isstr(v):
         return f"{op} takes a text at {path}", None
+    if op != "equals" and not fold_line(v, 10 ** 9):
+        return f"{op} takes a text that is not blank at {path}", None
     return None, ("value over 1000 characters" if _isstr(v) and len(v) > MAX_VALUE else None)
 
 

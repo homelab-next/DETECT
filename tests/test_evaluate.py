@@ -196,6 +196,11 @@ class Invalid(unittest.TestCase):
         "not child is text": {"op": "not", "child": "x"},
         "child not a table": {"op": "any", "children": [T, 4]},
         "unknown key": {"op": "exists", "field": "a", "feild": "typo"},
+        "empty contains": {"op": "contains", "field": "a", "value": ""},
+        "blank startswith": {"op": "startswith", "field": "a", "value": "   "},
+        "tab endswith": {"op": "endswith", "field": "a", "value": "\t\n"},
+        "invisible contains": {"op": "contains", "field": "a", "value": "\u200b"},
+        "blank contains case": {"op": "contains", "field": "a", "value": " ", "case": True},
     }
 
     def test_each_is_invalid_with_a_reason_never_evaluated_never_fired(self):
@@ -207,6 +212,12 @@ class Invalid(unittest.TestCase):
                 got = run(logic)
                 self.assertEqual((got["result"], got["fired"]), ("unknown", False))
                 self.assertEqual(got["reasons"], [reason])
+
+    def test_the_independent_checker_agrees_on_every_case(self):
+        from detectlib import lint
+        for name, logic in self.CASES.items():
+            with self.subTest(name):
+                self.assertEqual(lint.validate_logic(logic)[0], "invalid")
 
     def test_the_reasons_are_exact_for_the_ruled_cases(self):
         self.assertEqual(check({"op": "all", "children": []}), ("invalid", "empty all node at logic"))

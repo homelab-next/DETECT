@@ -78,6 +78,9 @@ def _value(op, node, path):
         return f"equals takes a text or an integer at {path}", None
     if op in TEXT_OPERATORS and not isinstance(value, str):
         return f"{op} takes a text at {path}", None
+    if op in TEXT_OPERATORS and not reading(value):
+        # a text that reads as nothing (empty, white space, invisible characters) is found in every text
+        return f"{op} takes a text that is not blank at {path}", None
     return None, ("value over 1000 characters" if isinstance(value, str) and len(value) > TEXT else None)
 
 

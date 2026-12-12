@@ -28,6 +28,35 @@ class Readme(unittest.TestCase):
                 self.assertEqual(code, want, err)
                 self.assertNotIn("Traceback", out + err)
 
+    def test_every_command_runs_as_written_from_a_checkout(self):
+        """The README writes `detect ...`: with the checkout on PATH, as a fresh process in the checkout, each one runs."""
+        import os
+        import sys
+        self.assertTrue(os.access(REPO / "detect", os.X_OK), "the detect launcher must be executable")
+        env = {**os.environ, "PATH": f"{REPO}{os.pathsep}{os.environ['PATH']}", "PYTHONDONTWRITEBYTECODE": "1"}
+        text = (REPO / "README.md").read_text(encoding="utf-8")
+        found = []
+        for block in re.findall(r"```sh\n(.*?)```", text, re.S):
+            for line in block.splitlines():
+                said, _, comment = line.partition("#")
+                if said.startswith(("detect ", "python3 -m detectlib.lint ")):
+                    want = re.search(r"exit (\d)", comment)
+                    found.append((shlex.split(said), int(want.group(1)) if want else 0))
+        self.assertGreaterEqual(len(found), 25)
+        for argv, want in found:
+            with self.subTest(argv=argv):
+                if argv[0] == "python3":
+                    argv = [sys.executable, *argv[1:]]
+                done = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+                self.assertEqual(done.returncode, want, done.stderr)
+                self.assertNotIn("Traceback", done.stdout + done.stderr)
+        self.assertEqual(subprocess.run([sys.executable, "-c", "import detectlib.mcp"], cwd=REPO, env=env).returncode, 0)
+
+    def test_the_readme_says_how_to_run_detect_from_a_checkout(self):
+        text = " ".join((REPO / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn("./detect", text)
+        self.assertIn("python3 -m detectlib", text)
+
     def test_the_readme_holds_no_machine_path(self):
         text = (REPO / "README.md").read_text(encoding="utf-8")
         for pattern in ("/" + "home" + "/", "/" + "Users" + "/", r"/dev/shm", r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"):

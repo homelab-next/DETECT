@@ -26,6 +26,9 @@ examples.
 Every command takes `--json` (print the `library-answer/1` document), `--data DIR` (a data folder of stored records; without it the
 invented examples shipped in `detectlib/data/examples` are read and a writing command is a dry run) and `--context DIR`.
 
+From a checkout there is nothing to install: `detect` is the launcher `./detect` in the top folder (put that folder on `PATH`, or
+run `./detect` or `python3 -m detectlib` in its place). Run the commands below from the top folder, since some name a path in it.
+
 ```sh
 detect describe --json
 detect list
@@ -48,7 +51,7 @@ detect correlation-check corr.example-process-and-login
 detect correlation-check corr.example-broken
 detect check   # exit 3: the checker's notes about the invented examples (a broken correlation, an invalid rule, an over-limit one)
 detect check --sources detectlib/data/inputs/sources-example.json --as-of 2026-06-01 --json   # exit 3
-python3 -m detectlib.lint --data detectlib/data/examples   # the checker alone: it imports nothing of the library
+python3 -m detectlib.lint --data detectlib/data/examples   # exit 3, its notes on the invented examples; the checker alone: it imports nothing of the library
 detect catalogue --json
 detect template rule
 detect add rule detectlib/data/inputs/rule-process-spawn.toml --catalogue detectlib/data/catalogues/hunt-example.json --date 2026-01-02   # a dry run: nothing is written without --data

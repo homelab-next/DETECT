@@ -72,3 +72,5 @@ DETECT is the content library for detection engineering in the family. See
 - `docs/testing.md`: the tests and the measured bounds
 
 Tests: `python3 -m unittest discover -t . -s tests`
+
+Before a push: `tools/check` (leak scan, copies, the suite); `tools/install-prepush-hook.sh` runs it on every push.

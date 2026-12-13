@@ -8,8 +8,15 @@ import unittest
 from .support import REPO, run
 
 
+PAGES = ("README.md", "docs/usage.md")
+
+
+def pages_text():
+    return "\n".join((REPO / page).read_text(encoding="utf-8") for page in PAGES)
+
+
 def commands():
-    text = (REPO / "README.md").read_text(encoding="utf-8")
+    text = pages_text()
     for block in re.findall(r"```sh\n(.*?)```", text, re.S):
         for line in block.splitlines():
             if line.startswith("detect "):
@@ -34,7 +41,7 @@ class Readme(unittest.TestCase):
         import sys
         self.assertTrue(os.access(REPO / "detect", os.X_OK), "the detect launcher must be executable")
         env = {**os.environ, "PATH": f"{REPO}{os.pathsep}{os.environ['PATH']}", "PYTHONDONTWRITEBYTECODE": "1"}
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         found = []
         for block in re.findall(r"```sh\n(.*?)```", text, re.S):
             for line in block.splitlines():
@@ -58,12 +65,12 @@ class Readme(unittest.TestCase):
         self.assertIn("python3 -m detectlib", text)
 
     def test_the_readme_holds_no_machine_path(self):
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for pattern in ("/" + "home" + "/", "/" + "Users" + "/", r"/dev/shm", r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"):
             self.assertIsNone(re.search(pattern, text), pattern)
 
     def test_it_says_what_is_built_and_what_is_not(self):
-        text = " ".join((REPO / "README.md").read_text(encoding="utf-8").split())
+        text = " ".join(pages_text().split())
         for word in ("`add`", "MCP server", "reference evaluator", "Not built"):
             self.assertIn(word, text)
 
@@ -77,7 +84,7 @@ class Readme(unittest.TestCase):
 
     def test_every_command_the_library_has_is_in_the_readme(self):
         from detectlib import describe
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for command in describe.COMMANDS:
             self.assertIn(f"detect {command['name']}", text, command["name"])
 
